@@ -1,8 +1,8 @@
 # Reframe — 产品与技术规格
 
-- 版本：0.1.0
+- 版本：0.2.0
 - 日期：2026-12-29
-- 状态：设计基线，待实现与实测
+- 状态：Session-centric 设计基线；Harness 已验证子集，正式产品待实现
 - 仓库：suredream/cicd-test
 - 适用环境：GitHub Copilot、Devin、ChatGPT Agent / Codex，以及没有共享数据通路的独立 AI Chat
 - 配套：[plan.md](plan.md)
@@ -44,7 +44,7 @@ Reframe 是面向单人的 Message-driven Context Workspace：把人、Agent、M
 - Messages（默认）：主工作区，搜索栏、快速过滤、排序、选择篮、消息详情；历史与 Drop 可检索。
 - Memory：独立页面，浏览、搜索、引用、审核候选记忆、查看来源及失效；外部知识库为权威时仅编辑本地引用/状态或通过明确授权的适配器编辑。
 - Skills：独立页面，浏览 Registry 中的 Skill、版本、平台兼容性、使用说明、授权范围；不复制或自动修改 canonical SKILL.md。
-- Packages：浏览已生成的固定 Context Package、执行和回收记录，可复制、重新编译或从历史新建。
+- Sessions：浏览一次实际工作的 Input、Result、Review、状态、来源及资产；无独立 Packages/Runs 页面。
 - Retro：时间投入、Asset、筛选误差、Goal 标签趋势；策略管理可以作为此页入口。
 
 ### 2.2 Messages 页面（核心界面）
@@ -70,7 +70,7 @@ Reframe 是面向单人的 Message-driven Context Workspace：把人、Agent、M
 
 默认呈现近期活跃消息并依据价值排序，明确显示全部历史入口。授权、重大阻塞和风险单独置顶，不因低分消失。可切换时间排序。选中状态在查询变化时保留；用户可以显式清空、复查差异。详情显示过滤原因、选择来源（query/manual include/manual exclude）、评分理由。
 
-### 2.3 Context Composer
+### 2.3 Context Composer（创建 Session）
 
 由 Messages 的 Compose 操作进入，初始只包含选择的 Message。主要区域是 Objective（任务目标）、Message Set（顺序、内容级别、增删）、Output Contract（预期格式、证据和验收）。
 
@@ -78,7 +78,7 @@ Reframe 是面向单人的 Message-driven Context Workspace：把人、Agent、M
 - Memory（optional）：默认不注入任何记忆，可以搜索、选择或查看推荐；每条可取消、预览其版本及来源。
 - Skill（optional）：默认不要求任何 Skill；可选一个 Primary Skill 及若干明确兼容的 Supporting Skills；未选择时使用用户 Objective 和通用 Result Contract；提示权限、依赖、平台可用性与指令冲突。
 
-禁止为了进入 Composer 而强制选择 Memory 或 Skill。包可以只包含 Message+Objective。提供 Reference / Compact / Full 三种模式、选择目标环境、内容预览、字节/估算 token 数、敏感内容检查、缺失引用提示。Copy Prompt、Copy Filenames、Export Markdown 是不同操作。退出未保存编辑时提示；生成固定快照后，不因源文件变化而改写旧包。
+禁止为了进入 Composer 而强制选择 Memory 或 Skill。包可以只包含 Message+Objective。提供 Reference / Compact / Full 三种模式、选择目标环境、内容预览、字节/估算 token 数、敏感内容检查、缺失引用提示。Copy Prompt、Copy Filenames、Export Markdown 是不同操作。退出未保存编辑时提示；生成固定快照后，不因源文件变化而改写 Session 输入。
 
 ### 2.4 典型流程
 
@@ -104,7 +104,7 @@ flowchart TD
   Q --> C[Context Composer]
   MR[Memory Registry] -->|optional refs| C
   SR[Skill Registry] -->|optional refs| C
-  C --> P[Immutable Context Package]
+  C --> P[Session / immutable input]
   P --> A[Human or external Agent]
   A --> RX[Result Intake]
   RX --> STORE
@@ -273,76 +273,31 @@ Skill 页面列出 canonical SKILL.md、name/description、version/hash、suppor
 
 Connectors 统一 discover/list/get(ref,version)/diagnostics；写入为可选受控能力。引用以 namespace + stable id + observed version/hash 为准；外部数据失联时仍可浏览已生成包的授权快照，但不能假装引用仍是最新。默认不复制整库，不自动把聊天历史吸收为 Memory。
 
-## 8. Context Package 协议及离线移植
+## 8. Session 协议及离线移植（v0.2 权威定义）
 
-组成 Objective + Message Set + optional Memory Set + optional Skill Set + Output Contract。Objective 必填；Message 至少一条；Memory/Skill 均可空。编译步骤：
-1. 解析 Query 并应用覆盖，确认实际 ID 列表。
-2. 读取资源、验证引用版本、安全域、可用工具；依赖仅显式允许。
-3. 选择模式并预览正文、字节大小、估计 token 数、来源/遗漏和风险；超出限额时阻止或让用户缩小范围，不静默截断。
-4. 将任务指令、受信 Skill 指令与引用的数据分区；外部消息/MCP 内容作为数据，不得改变工具权限、目标或系统约束。
-5. 冻结 manifest 与 prompt；显式复制/导出。变动后重新生成新的 package_id。
-6. 输出形式独立可读，禁止假设目标 Chat 自动读取文件名、链接或共享 Repo。
+四种核心实体：Message（信息）、Recipe（可选模板）、Session（执行与评审）、Asset（已验证成果）。Memory/Skill 是外部资源。Package 仅表示 Session 固定输入及可移植导出；Run/Result 不再是独立管理实体。
 
-模式：
-- Reference：清单（相对文件名/逻辑引用、ID、版本）+ Objective/指令；只用于有数据访问能力的目标。无共享数据通路必须警告并拒绝自动执行。
-- Compact：选择确定性摘录或明确标注的 Agent 摘要 + 必要原文 + 来源 ID；事实、推断、缺失及删减可见。目标为离线时必要正文必须随包带走，不能只引用未附资料。
-- Full：导出所选资源及所选允许的 Skill 正文、必要显式依赖、Memory 原文；只包含选定内容，不等于导出整个工作区。逐文件边界、相对文件名、版本、哈希。敏感内容若被阻止须明确显示，不能将截断称为 Full。
-- Copy Filenames 是独立轻量操作，只复制唯一相对文件名/逻辑引用，不声称可供隔离 Chat 读取；支持 Copy Prompt 或 Export 单个 Markdown 完整文件。
-
-包结构：
+Session 由 Composer 创建，必须有 Objective 和至少一个 Message；可选 Recipe、Memory、Skill。保存实际选择、资源版本、源哈希、Objective、Output Contract、目标与输入哈希。Recipe 执行时可修改 Query、I/E、目标和资源；Session 冻结使用的 Recipe 版本与实际选择。允许无 Recipe 的 ad-hoc 工作。
 
 ```text
-packages/cp-<uuid>/
-  manifest.yaml
-  prompt.md
+sessions/s-<uuid>/
+  manifest.yaml   # immutable input metadata + lifecycle
+  prompt.md       # frozen input; full offline portable text
+  result.md       # result and review, once returned
 ```
 
-manifest 字段：schema_version、package_id、created_at、objective、recipe_ref（optional）、query/scope/include/exclude（选择来源）、messages[]、memories[]、skills{primary,supporting}、output_contract、export_mode、target{runtime,access_mode}、policy_revision、omissions[]、prompt_sha256、资源内容版本/sha256/相对引用/选取方式。路径引用避免暴露绝对本地路径。Reference 记录引用，不要求复制内容；Compact/Full 固化实际输出。manifest 和 prompt 生成后不可修改；执行记录、结果另存。hash 是内容比对与完整性校验，不是授权或签名。重复编译不可默默替换旧包。
+状态 prepared → running → review → reviewed → closed。只有明确人工启动或受控 adapter 确认后才 running。Result status completed/partial/failed 与 Session 生命周期独立；未返回时带原因关闭为 not_returned；prepared 可取消。接受或拒绝均需人工评审；接受要求 completed 与证据。未验收结果不能登记资产。输入变化或独立比较/重试创建新 Session 并关联 parent_session_id；未来同输入重复尝试可追加 attempt ledger，但 Harness 不支持原地重试。
 
-```markdown
-# Objective
-Integrate the selected design messages.
+Full/Compact/Reference 导出是 Session 输入的不同表示，不产生独立 Package 实体；隔离 Chat 需要完整可读内容。预览、版本、安全域、权限、依赖、token/大小、敏感信息检查等原约束继续适用。Harness 只支持 Full 与 synthetic，JSON-in-YAML。实际输入不可改写，结果及评审另存；哈希不是签名。
 
-# Execution rules
-Use only supplied sources; distinguish facts and proposals.
-If a tool, file or evidence is missing, report the gap.
+## 9. Intake、Session 执行、回收和 Asset
 
-# Selected Skill instructions (optional)
-[Explicitly selected trusted skill text, or none]
-
-# Relevant Memory (optional, quoted reference data)
-[Source ID, revision, selected content, or none]
-
-# Selected Messages (quoted source data)
-## Source: m-xxx.md
-[Full text or explicitly labeled excerpt]
-
-# Output Contract
-Summary, deliverables, source IDs, conflicts, evidence,
-new messages, unresolved questions and asset candidates.
-```
-
-安全预览：目标安全域、权限、分类、secret/path 扫描、人工确认跨域导出；未知分类不自动跨域；检测未命中不证明安全。不得绕过企业数据出口规范。外部 Chat 无法自动写回，返回文本由 Human Import。无权限的资源不进入包，即便手工 Include。
-
-## 9. Intake、Agent Dispatch、Receive、Asset
-
-### 9.1 Intake
-
-统一事件封装：event_id、source{type,provider,external_id,revision/ref}、occurred_at（可未知）、received_at、title/body、tags/goal 候选、classification。Human capture 由 CLI/UI/Skill 生成；MCP connector 向统一契约转换；Automation 通过周期 poll、明确事件或人工启动（能力由平台提供，不假定通用 MCP webhook）。来源键 provider+external_id+revision 做幂等；重复投递返回既有 Message；新 revision 形成关联新消息或明确更新政策，保留原始重要事实。无稳定来源键时使用受控内容 hash 去重建议，不误合并不相关事件。
-
-### 9.2 Dispatch 与权限
-
-三种模式：manual（复制/人工启动）、direct（允许访问指定工作区并写回）、automated（适配器负责实际执行与回收）。Reframe 不假定 Copilot/Devin/ChatGPT 一定可由 API 启动；无能力时降级为手工交接。
-
-执行记录 run_id、package_id、mode、target、approval_ref、status、attempt、started/finished（实际可知）。prepared/running/blocked/completed/failed/cancelled；认领、重试和截止时间按 adapter 实际能力。只有得到执行确认后标 running；completed 不意味着 task done。自动调度需幂等 claim/idempotency_key（package+action+版本）、并发上限、最大重试/退避、次数与预算、终止条件。权限独立于价值评分：低风险 allowlist 内只读研究/分类等可自动；生成/执行非 allowlist 任务需批准；外部写入、部署、敏感导出、高风险决策必须明确授权。自动链路限制深度并记录 parent event/causation id，避免结果不断触发自身。
-
-### 9.3 Result Intake
-
-支持 copy-paste、Markdown result file、adapter polling/push。最低输出：package_id（无则人工关联）、summary、status（completed/partial/failed）、source_message_ids、deliverables/evidence、open_issues、proposed_actions/asset_candidates。结构化返回适用 YAML 或 JSON；自由文本允许导入为待审核 result，缺失字段标 unknown，不虚构。以 package_id+run_id+result revision 幂等导入。创建独立 Result Message，关联包及源 Message，原消息详情显示反向关联；如有新任务/合并建议生成候选 Message。不可自动验收或覆盖原文。外部 Markdown 写回先校验路径、schema、引用、revision；非法/不可信内容 quarantine 并报告。
-
-### 9.4 Asset Formation
-
-Result → Review → Distill → Candidate → Human Approval → Accepted asset ref。资产类型 Knowledge、Experience、Decision、Skill、Deliverable；只有接受且可定位的成果计入资产数。优先复用 Retell、Remy、Retro 或 Skill Registry；其具体接口需能力探测，未配置则生成建议。资产的 canonical 内容留在各自系统，Message 保留相应引用、来源、验收和实际投入。普通任务完成不等同于资产产出。
+- Intake：事件封装保留 event_id、来源、revision、时间、内容、分类；来源键幂等，乱序及未知来源诊断，原始 Message 保留。
+- Dispatch：手工复制、直接写回、受控自动执行均以 session_id 标识。没有实际能力不得宣称已启动；权限、审批、预算、幂等、终止、循环深度均需独立验证。
+- Receive：最低返回 session_id、result_id、source_message_ids、status、summary、evidence、checks；必须匹配实际 Session，重复同内容幂等，冲突拒绝。自由文本可作为待审导入（产品阶段）；Harness 接受结构化 JSON。
+- Review：Session 的审阅只判定此次工作结果，不自动修改任何源 Message；关闭 Message/task 必须单独明确目标 ID，核对 Closure Contract、来源版本、证据及人类确认。结果可按需登记新 Message，保存摘要及 Session result.md 引用，不复制全文。Asset 需要接受的 Session review、明确人类批准及外部资产引用；普通结果不等于资产。
+- Recipe：仅对可复用流程创建；从成功 Session 保存为版本化模板，保存 Query/Scope/I/E、Objective、可选资源及 Output Contract，不含实际结果。
+- Supervisor：识别 prepared/running/review/reviewed 未关闭 Session、未返回/未验收结果、重复来源、阻塞和注意力积压。真实连接器及自动化后续验证。
 
 ## 10. Attention、反馈与 Retro
 
@@ -370,8 +325,8 @@ $REFRAME_WORKSPACE/
   config.yaml
   messages/m-<uuid>.md
   recipes/*.yaml
-  packages/cp-<uuid>/{manifest.yaml,prompt.md}
-  runs/<run-id>/result.md
+  sessions/s-<uuid>/{manifest.yaml,prompt.md,result.md}
+  assets/
   ledger/events.jsonl
   ledger/focus.jsonl
   policies/{ranking,automation}.yaml
@@ -399,14 +354,14 @@ reframe bulk preview --selection selection.json --action boost --delta 10
 reframe bulk apply --operation op-... --confirm
 reframe compose --selection selection.json --objective "Review design" --mode full
 reframe compose --recipe registry-design-review --preview
-reframe receive --package cp-... --file result.md
+reframe receive --session s-... --file result.md
 reframe focus start m-...
 reframe focus stop
 reframe retro --from 2026-12-01 --to 2026-12-31
 reframe validate --workspace <path>
 ```
 
-API 建议：GET /messages（query/scope/sort/page）、GET /messages/{id}、POST /messages、PATCH /messages/{id}（expected_revision）、POST /selection/resolve、POST /bulk/preview、POST /bulk/apply、GET /memories、GET /skills、POST /packages/preview、POST /packages、POST /results、POST /focus/start、POST /focus/stop、GET /retro。错误 400 语法/输入、403 权限/出口、404 未知资源、409 版本/重复 claim、422 schema/依赖、503 connector 不可用；返回稳定 error code、message、相关 ID/诊断，不泄露密钥或堆栈。
+API 建议：GET /messages（query/scope/sort/page）、GET /messages/{id}、POST /messages、PATCH /messages/{id}（expected_revision）、POST /selection/resolve、POST /bulk/preview、POST /bulk/apply、GET /memories、GET /skills、POST /sessions/preview、POST /sessions、POST /sessions/{id}/result、POST /focus/start、POST /focus/stop、GET /retro。错误 400 语法/输入、403 权限/出口、404 未知资源、409 版本/重复 claim、422 schema/依赖、503 connector 不可用；返回稳定 error code、message、相关 ID/诊断，不泄露密钥或堆栈。
 
 核心 Skill（英文标识；每个 SKILL.md 需 purpose、triggers、input/output、procedure、tools/dependencies、state/memory、acceptance、failure/termination、human review）：
 | Skill | 输入 / 输出 | 约束 |
@@ -471,3 +426,7 @@ API 建议：GET /messages（query/scope/sort/page）、GET /messages/{id}、POS
 ## 17. Validation Harness (pre-product design decision)
 
 用户已确认：正式开发前采用独立 Python 标准库 + unittest + SQLite + just 验证框架，仅使用 Skill Registry 合成数据。Markdown 仍为权威；SQLite 仅为可重建索引。Harness 支持增量/全量同步、确定性消息选择、模拟闭环和手工导入授权的 AI 结果；Closure Contract 在 task 中记录 expected_outcome 与 acceptance_checks。模拟器采用 JSON-in-YAML frontmatter，不改变正式产品的 YAML 协议要求。详见 [Harness README](README.md) 和 [Validation Gates](validation/gates.md)。真实自动化、移植性与收益验证不得以合成结果替代。
+
+## 18. Session-centric 决策优先级
+
+本版第 8–9 节及 contracts/workflow-v1.json schema_version=2 是执行实体的权威定义；其他章节中的 Package 指 Session 输入快照或导出内容，Run 指 Session 内执行记录，Result 指 Session 输出，均不是独立管理对象。原有查询、选择、安全与可移植性验收保持。Harness 旧 runtime 不自动迁移，必须新建合成 sandbox。

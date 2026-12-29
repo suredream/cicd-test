@@ -6,6 +6,7 @@
   "attention": ["pending","action_required","delegated","consumed"],
   "closure_required_for": ["task"],
   "closure_fields": ["expected_outcome","acceptance_checks"],
+  "explicit_task_closure": {"source_states":["ready","running","review"],"target":"done","requires":"accepted session review, unchanged revision, all checks, explicit human confirmation"},
   "transitions": {
     "new":["ready","done","dismissed"],"ready":["running","blocked","dismissed"],
     "running":["review","blocked"],"blocked":["ready","review","dismissed"],

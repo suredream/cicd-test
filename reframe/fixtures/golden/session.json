@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"case":"accepted_analysis","result_status":"completed","review":"accept","expected_session":"closed","expected_source_status":"ready","expected_outcome":"accepted"},
+    {"case":"explicit_task_closure","result_status":"completed","review":"accept","close_task":true,"expected_session":"closed","expected_source_status":"done","expected_outcome":"accepted"},
+    {"case":"partial_review","result_status":"partial","review":"reject","expected_session":"closed","expected_source_status":"ready","expected_outcome":"rejected"},
+    {"case":"failed_review","result_status":"failed","review":"reject","expected_session":"closed","expected_source_status":"ready","expected_outcome":"rejected"},
+    {"case":"no_return","result_status":null,"review":null,"expected_session":"closed","expected_source_status":"ready","expected_outcome":"not_returned"}
+  ]
+}

@@ -1,8 +1,11 @@
 {
+  "schema_version": 2,
   "selection": {"formula":"(Q union I) minus E","scope":["active","all","history"],"exclusion_wins":true},
-  "package": {"required":["package_id","objective","messages","memories","skills","output_contract","prompt_sha256"],"mode":"full","immutable":true,"optional_resources":true},
-  "result": {"required":["package_id","result_id","source_message_ids","status","summary","evidence"],"statuses":["completed","partial","failed"],"idempotency":"package_id + result_id"},
-  "review": {"accept_requires":["completed result","all acceptance checks explicitly satisfied","evidence","human confirmation"],"reject_keeps_task_open":true},
-  "asset": {"requires":["accepted review","explicit human approval","nonempty asset_ref"],"reuse":"record observed resource use and outcome"},
-  "authority": {"messages":"Markdown","runtime_records":"JSON ledger and manifests; linked result/review/asset Messages in Markdown","index":"disposable SQLite","synthetic_only":true}
+  "session": {"required":["session_id","status","objective","messages","memories","skills","output_contract","prompt_sha256","input_sha256","selection","recipe_ref","parent_session_id"],"states":["prepared","running","review","reviewed","closed"],"transitions":{"prepared":["running","closed"],"running":["review","closed"],"review":["reviewed"],"reviewed":["closed"],"closed":[]},"input_immutable":true,"files":["manifest.yaml","prompt.md","result.md"],"result_optional_until_received":true},
+  "result": {"required":["session_id","result_id","source_message_ids","status","summary","evidence"],"statuses":["completed","partial","failed"],"idempotency":"session_id + result_id; conflicting or additional result rejected"},
+  "review": {"accept_requires":["completed result","evidence","human confirmation"],"does_not_close_source_tasks":true},
+  "task_closure": {"requires":["accepted session review","explicit task id and confirmation","unchanged source revision","all task acceptance checks","eligible task status"]},
+  "recipe": {"optional":true,"versioned":true,"contains_no_results":true,"actual_input_frozen_by_session":true},
+  "asset": {"requires":["accepted session review","explicit human approval","nonempty asset_ref"],"reuse":"record observed resource use and outcome"},
+  "authority": {"messages":"Markdown","sessions":"JSON-in-YAML manifest, prompt Markdown, result Markdown with JSON frontmatter","index":"disposable SQLite","synthetic_only":true}
 }

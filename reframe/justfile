@@ -59,20 +59,44 @@ restore:
 apply action reason="" delta="10":
     python -m harness.cli bulk {{quote(action)}} --reason {{quote(reason)}} --delta {{quote(delta)}} --apply
 
-compose objective:
+compose objective="":
     python -m harness.cli compose {{quote(objective)}}
 
-mock-result package:
-    python -m harness.cli mock-result {{quote(package)}}
+sessions:
+    python -m harness.cli sessions
 
-receive file:
-    python -m harness.cli receive {{quote(file)}}
+session id:
+    python -m harness.cli session {{quote(id)}}
 
-review result decision reviewer:
-    python -m harness.cli review {{quote(result)}} {{quote(decision)}} --reviewer {{quote(reviewer)}} --confirm
+start id mode="manual":
+    python -m harness.cli start {{quote(id)}} --mode {{quote(mode)}}
 
-asset result ref reviewer:
-    python -m harness.cli asset {{quote(result)}} {{quote(ref)}} --reviewer {{quote(reviewer)}} --confirm
+mock-result id:
+    python -m harness.cli mock-result {{quote(id)}}
+
+receive id file:
+    python -m harness.cli receive {{quote(id)}} {{quote(file)}}
+
+review id decision reviewer:
+    python -m harness.cli review {{quote(id)}} {{quote(decision)}} --reviewer {{quote(reviewer)}} --confirm
+
+close id reason="":
+    python -m harness.cli close {{quote(id)}} --reason {{quote(reason)}} --confirm
+
+close-task id message reviewer:
+    python -m harness.cli close-task {{quote(id)}} {{quote(message)}} --reviewer {{quote(reviewer)}} --confirm
+
+publish-result id:
+    python -m harness.cli publish-result {{quote(id)}}
+
+save-recipe id name:
+    python -m harness.cli save-recipe {{quote(id)}} {{quote(name)}}
+
+load-recipe name:
+    python -m harness.cli load-recipe {{quote(name)}}
+
+asset id ref reviewer:
+    python -m harness.cli asset {{quote(id)}} {{quote(ref)}} --reviewer {{quote(reviewer)}} --confirm
 
 evaluate:
     python -m harness.cli evaluate

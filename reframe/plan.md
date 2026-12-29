@@ -1,6 +1,6 @@
 # Reframe — 开发计划与验收路线
 
-- 版本：0.1.0
+- 版本：0.2.0
 - 日期：2026-12-29
 - 状态：待执行；本次交付仅为设计文档
 - 规范：[spec.md](spec.md)
@@ -247,3 +247,7 @@ one suggested next task. No merge/force push.
 ## 16. P0-H — Validation Harness first
 
 用户确认先在独立 feature/reframe-harness 分支交付验证工具。T0–T5：契约 → 合成数据 → 独立黄金答案 → 自动化测试 → 本地基准 → 人工 Gate 评审。G0/G1 自动测试与人工批准均完成后才允许开始产品功能开发。G2–G3 的 harness 模拟通过只证明模拟行为；后续产品必须独立运行契约测试。G4–G6 需真实跨环境试验、复用收益及受控自动化验证。具体命令、限制见 [README](README.md)，证据见 [validation](validation/gates.md)。
+
+## 17. P0-H2 — Session-first Harness refactor（已批准）
+
+取代独立 Package/Run/Result 管理；P3 创建 Session 的固定输入，P4 在同一 Session 回收、评审、关闭并按需发布 Message/Asset。Recipe 从成功 Session 提炼，可选。源 task Closure Contract 独立显式验收，不随 Session 关闭。保留原功能验收，不自动迁移旧 runtime。G0 更新 schema/state 契约，G1 增加独立 Session golden cases，G2 测试冻结、索引及旧数据保护，G3 验证整条闭环、失败/未返回、多 Session、Recipe 和显式任务关闭。G4–G6 仍需真实证据。所有 Gate 仍需人工签核。
