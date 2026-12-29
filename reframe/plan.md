@@ -243,3 +243,7 @@ one suggested next task. No merge/force push.
 ```
 
 当前阶段：设计草案已形成，尚未启动 P0/P1 实现。待用户评审后按上述顺序推进。
+
+## 16. P0-H — Validation Harness first
+
+用户确认先在独立 feature/reframe-harness 分支交付验证工具。T0–T5：契约 → 合成数据 → 独立黄金答案 → 自动化测试 → 本地基准 → 人工 Gate 评审。G0/G1 自动测试与人工批准均完成后才允许开始产品功能开发。G2–G3 的 harness 模拟通过只证明模拟行为；后续产品必须独立运行契约测试。G4–G6 需真实跨环境试验、复用收益及受控自动化验证。具体命令、限制见 [README](README.md)，证据见 [validation](validation/gates.md)。

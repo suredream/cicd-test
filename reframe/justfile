@@ -1,0 +1,96 @@
+# Reframe validation harness (run from reframe/)
+default:
+    @just --list
+
+seed count="100":
+    python -m harness.cli seed "{{count}}"
+
+dataset-info:
+    python -m harness.cli dataset-info
+
+dataset-validate:
+    python -m harness.cli dataset-validate
+
+dataset-evaluate:
+    python -m harness.cli dataset-evaluate
+
+db-init:
+    python -m harness.cli db-init
+
+db-sync:
+    python -m harness.cli db-sync
+
+db-rebuild:
+    python -m harness.cli db-sync --rebuild
+
+db-status:
+    python -m harness.cli db-status
+
+db-reset:
+    python -m harness.cli db-reset --confirm
+
+query expression:
+    python -m harness.cli query {{quote(expression)}}
+
+select expression:
+    python -m harness.cli select {{quote(expression)}}
+
+selected:
+    python -m harness.cli selected
+
+selection-reset:
+    python -m harness.cli selection-reset
+
+include id:
+    python -m harness.cli include {{quote(id)}}
+
+exclude id:
+    python -m harness.cli exclude {{quote(id)}}
+
+boost delta="10":
+    python -m harness.cli bulk boost --delta {{quote(delta)}}
+
+drop reason:
+    python -m harness.cli bulk drop --reason {{quote(reason)}}
+
+restore:
+    python -m harness.cli bulk restore
+
+apply action reason="" delta="10":
+    python -m harness.cli bulk {{quote(action)}} --reason {{quote(reason)}} --delta {{quote(delta)}} --apply
+
+compose objective:
+    python -m harness.cli compose {{quote(objective)}}
+
+mock-result package:
+    python -m harness.cli mock-result {{quote(package)}}
+
+receive file:
+    python -m harness.cli receive {{quote(file)}}
+
+review result decision reviewer:
+    python -m harness.cli review {{quote(result)}} {{quote(decision)}} --reviewer {{quote(reviewer)}} --confirm
+
+asset result ref reviewer:
+    python -m harness.cli asset {{quote(result)}} {{quote(ref)}} --reviewer {{quote(reviewer)}} --confirm
+
+evaluate:
+    python -m harness.cli evaluate
+
+supervisor:
+    python -m harness.cli supervisor
+
+benchmark:
+    python -m harness.cli benchmark
+
+scenario:
+    python -m harness.cli scenario
+
+report:
+    python -m harness.cli report
+
+gate id:
+    python -m harness.cli gate {{quote(id)}}
+
+test:
+    python -m unittest discover -v

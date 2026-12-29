@@ -467,3 +467,7 @@ API 建议：GET /messages（query/scope/sort/page）、GET /messages/{id}、POS
 - 任何扩展到更多用户、自动跨环境同步或长期持久策略前需独立 ADR 和验收。
 
 以上规格只定义设计与验收，不表示已经实施。开发顺序和退出条件见 [plan.md](plan.md)。
+
+## 17. Validation Harness (pre-product design decision)
+
+用户已确认：正式开发前采用独立 Python 标准库 + unittest + SQLite + just 验证框架，仅使用 Skill Registry 合成数据。Markdown 仍为权威；SQLite 仅为可重建索引。Harness 支持增量/全量同步、确定性消息选择、模拟闭环和手工导入授权的 AI 结果；Closure Contract 在 task 中记录 expected_outcome 与 acceptance_checks。模拟器采用 JSON-in-YAML frontmatter，不改变正式产品的 YAML 协议要求。详见 [Harness README](README.md) 和 [Validation Gates](validation/gates.md)。真实自动化、移植性与收益验证不得以合成结果替代。

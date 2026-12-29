@@ -1,0 +1,8 @@
+{
+  "selection": {"formula":"(Q union I) minus E","scope":["active","all","history"],"exclusion_wins":true},
+  "package": {"required":["package_id","objective","messages","memories","skills","output_contract","prompt_sha256"],"mode":"full","immutable":true,"optional_resources":true},
+  "result": {"required":["package_id","result_id","source_message_ids","status","summary","evidence"],"statuses":["completed","partial","failed"],"idempotency":"package_id + result_id"},
+  "review": {"accept_requires":["completed result","all acceptance checks explicitly satisfied","evidence","human confirmation"],"reject_keeps_task_open":true},
+  "asset": {"requires":["accepted review","explicit human approval","nonempty asset_ref"],"reuse":"record observed resource use and outcome"},
+  "authority": {"messages":"Markdown","runtime_records":"JSON ledger and manifests; linked result/review/asset Messages in Markdown","index":"disposable SQLite","synthetic_only":true}
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "required": ["schema_version","id","title","type","goal","tags","status","attention","created_at","updated_at","source","relations","closure_contract"],
+  "types": ["signal","idea","task","decision","result","review","asset"],
+  "statuses": ["new","ready","running","blocked","review","done","dismissed"],
+  "attention": ["pending","action_required","delegated","consumed"],
+  "closure_required_for": ["task"],
+  "closure_fields": ["expected_outcome","acceptance_checks"],
+  "transitions": {
+    "new":["ready","done","dismissed"],"ready":["running","blocked","dismissed"],
+    "running":["review","blocked"],"blocked":["ready","review","dismissed"],
+    "review":["done","blocked","dismissed"],"done":[],"dismissed":[]
+  }
+}
