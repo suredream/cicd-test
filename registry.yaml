@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skills": [
+    {
+      "id": "retell-interviewer",
+      "name": "Retell Experience Interviewer",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/retell-interviewer/SKILL.md",
+      "supported_agents": ["chatgpt", "copilot", "devin"],
+      "test_command": "python3 scripts/validate_registry.py"
+    }
+  ]
+}
