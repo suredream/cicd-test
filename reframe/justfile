@@ -118,3 +118,10 @@ gate id:
 
 test:
     python -m unittest discover -v
+
+# Synthetic UI; no external model or dependencies.
+ui port="8765" count="100":
+    python -m ui.server --port {{quote(port)}} --count {{quote(count)}}
+
+ui-test:
+    python -m unittest tests.test_ui_service -v

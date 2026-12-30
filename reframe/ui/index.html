@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reframe — Workspace</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><span class="mark">R</span><div>Reframe<small>Personal workspace</small></div></div>
+    <nav aria-label="Workspace navigation">
+      <button class="nav active" data-view="messages"><span class="nav-icon">▤</span>Messages<span class="nav-key">M</span></button>
+      <button class="nav" data-view="sessions"><span class="nav-icon">▣</span>Sessions<span class="nav-key">S</span></button>
+      <div class="nav-label">RESOURCES</div>
+      <button class="nav" data-view="memory"><span class="nav-icon">◇</span>Memory</button>
+      <button class="nav" data-view="skills"><span class="nav-icon">⌘</span>Skills</button>
+    </nav>
+    <div class="rail-bottom"><span class="dot"></span> Local synthetic workspace<small>Markdown · SQLite index</small></div>
+  </aside>
+  <main>
+    <header class="topbar"><div id="heading" class="heading">Messages</div><div class="header-right"><span class="local-pill"><span class="dot"></span> Local</span><button id="theme" class="icon-button" title="Toggle theme" aria-label="Toggle theme">☾</button><button id="help" class="icon-button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button></div></header>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section id="messages-view" class="view">
+      <div class="query-section">
+        <form id="query-form"><span class="search-glyph">⌕</span><input id="query" aria-label="Search messages" placeholder='Search or query…  status:ready AND tag NOT IN (duplicate)' autocomplete="off"><button class="secondary" type="submit">Search</button><kbd>/</kbd></form>
+        <div id="query-error" role="alert" hidden></div>
+        <div class="filter-bar">
+          <div class="tabs" aria-label="Message scope"><button data-filter="active" class="current">Active</button><button data-filter="attention">Needs attention</button><button data-filter="ready">Ready</button><button data-filter="blocked">Blocked</button><button data-filter="all">All history</button></div>
+          <div class="sort-wrap"><label for="sort">Sort</label><select id="sort"><option value="priority">Priority</option><option value="updated">Updated</option></select></div>
+        </div>
+      </div>
+      <div class="message-workspace">
+        <div class="list-pane">
+          <div class="list-toolbar"><span id="match-count">Loading…</span><div class="inline"><button id="select-matches" class="text-btn">Select all matches</button><button id="add-history" class="text-btn">+ Add outside query</button></div></div>
+          <div class="table-scroll" id="table-scroll">
+            <table class="messages-table" aria-label="Messages"><thead><tr><th class="check-col"><input id="page-check" type="checkbox" aria-label="Select current page"></th><th>Message</th><th>Status</th><th>Priority</th></tr></thead><tbody id="message-rows"></tbody></table>
+            <div id="empty" class="empty" hidden>No matching messages. Try another query or scope.</div>
+          </div>
+          <div class="pagination"><button id="prev" class="secondary">‹ Previous</button><span id="page-info"></span><button id="next" class="secondary">Next ›</button></div>
+        </div>
+        <aside class="detail-pane" id="detail-pane"><div class="empty detail-empty">Select a message title to view its details.</div></aside>
+      </div>
+      <div class="selection-bar"><button id="basket" class="basket-count"><span id="selected-count">0</span> selected <span class="chevron">⌄</span></button><span id="selection-mode" class="quiet">Manual selection</span><div class="selection-actions"><button id="clear" class="text-btn">Clear</button><button id="boost" class="secondary" disabled>Boost</button><button id="tag" class="secondary" disabled>Tag</button><button id="drop" class="secondary danger-text" disabled>Drop</button><button id="restore" class="secondary" disabled>Restore</button><button id="compose" class="primary" disabled>Compose <span>→</span></button></div></div>
+    </section>
+    <section id="composer-view" class="view" hidden>
+      <div class="view-subheader"><button id="back-compose" class="text-btn">‹ Messages</button><span class="muted">Draft · not yet saved</span></div>
+      <div class="composer-grid">
+        <div class="compose-input">
+          <label for="objective" class="field-title">Objective</label><textarea id="objective" rows="4" placeholder="What should the AI accomplish?"></textarea>
+          <div class="section-heading"><h3>Selected messages</h3><span id="compose-count" class="count"></span></div><div id="compose-messages" class="resource-items"></div>
+          <details><summary>Memory <span class="muted">Optional</span></summary><div id="memory-options" class="resource-items"></div></details>
+          <details><summary>Skills <span class="muted">Optional</span></summary><div id="skill-options" class="resource-items"></div></details>
+          <div class="section-heading"><h3>Output contract</h3></div><p class="helper">Structured JSON: session ID, source IDs, status, summary, evidence and checks.</p>
+          <div class="section-heading"><h3>Export mode</h3><span class="pill">Full</span></div><p class="helper">Self-contained input for an independent IDE Chat.</p>
+        </div>
+        <div class="preview-pane"><div class="section-heading"><h3>Prompt preview</h3><span class="muted" id="preview-size">Not generated</span></div><pre id="preview" class="prompt">Enter an objective, then preview the input.</pre></div>
+      </div>
+      <div class="selection-bar"><span class="quiet">Preview is read-only. Creating a session freezes its inputs.</span><div class="selection-actions"><button id="preview-btn" class="secondary">Preview</button><button id="create-session" class="primary" disabled>Create session →</button></div></div>
+    </section>
+    <section id="sessions-view" class="view" hidden>
+      <div class="session-grid"><div class="session-list"><div class="list-toolbar"><span id="session-count">Sessions</span><button id="refresh-sessions" class="text-btn">Refresh</button></div><div id="session-items"></div></div><div id="session-detail" class="session-detail"><div class="empty">Select a session to inspect its input and result.</div></div></div>
+    </section>
+    <section id="resources-view" class="view" hidden><div id="resource-list" class="resource-list"></div></section>
+  </main>
+</div>
+<dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="modal-close" class="icon-button" aria-label="Close dialog">×</button></div><div id="modal-body"></div><div id="modal-actions" class="modal-actions"></div></dialog>
+</body>
+</html>

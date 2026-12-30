@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "scope": "synthetic-only UI prototype, single local writer",
+  "selection": {
+    "default_mode": "manual",
+    "manual": "I minus E",
+    "query": "(Q union I) minus E",
+    "query_is_not_selection": true,
+    "explicit_query_selection": true,
+    "snapshot": ["ids", "revisions", "mode", "query", "scope", "include", "exclude"],
+    "visual": "square independent checkboxes; no title strikethrough"
+  },
+  "preview": {"mutates_workspace": false, "requires_fresh_token": true},
+  "session": {"workflow_contract": "../workflow-v1.json", "create_state": "prepared", "copy_does_not_start": true, "manual_start": true, "no_implicit_task_closure": true},
+  "security": {"loopback": true, "same_origin": true, "write_token": true, "synthetic_only": true, "markdown_as_text": true}
+}

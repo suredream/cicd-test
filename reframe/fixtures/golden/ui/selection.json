@@ -1,0 +1,7 @@
+[
+  {"mode":"manual","query":"status:ready","include":[],"exclude":[],"expected":[]},
+  {"mode":"manual","query":"status:ready","include":[2,4],"exclude":[],"expected":[2,4]},
+  {"mode":"manual","query":"status:new","include":[2,4],"exclude":[],"expected":[2,4]},
+  {"mode":"query","query":"status:ready","include":[4],"exclude":[2],"expected":[3,4,5,8]},
+  {"mode":"query","query":"status:new","include":[4],"exclude":[2],"expected":[1,4]}
+]

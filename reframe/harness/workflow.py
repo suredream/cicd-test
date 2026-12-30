@@ -45,15 +45,15 @@ class Sandbox:
         write_json(self.root/"ledger"/(e["id"]+".json"),e)
         return e
     def events(self):return [read_json(p) for p in sorted((self.root/"ledger").glob("*.json"))]
-    def check_selection(self):
-        s=self.selected()
+    def check_selection(self,selection=None):
+        s=self.selected() if selection is None else selection
         if not s["ids"]:raise ValueError("empty selection")
         for m in s["ids"]:
             if self.message(m)[2]!=s["revisions"][m]:raise ValueError("stale selection; select again")
         return s
-    def bulk(self,action,delta=10,reason="",apply=False):
-        if action not in ("boost","drop","restore","ready"):raise ValueError("unknown action")
-        s=self.check_selection();plan=[]
+    def bulk(self,action,delta=10,reason="",apply=False,selection=None,tag=None):
+        if action not in ("boost","drop","restore","ready","tag"):raise ValueError("unknown action")
+        s=self.check_selection(selection);plan=[]
         for mid in s["ids"]:
             m,b,h=self.message(mid);before=dict(m)
             if action=="boost":m["priority"]=max(0,min(100,m.get("priority",50)+delta))
@@ -63,6 +63,9 @@ class Sandbox:
             elif action=="restore":
                 if m["status"]!="dismissed" or "prior_state" not in m:raise ValueError("no restorable state")
                 m.update(m.pop("prior_state"))
+            elif action=="tag":
+                if not isinstance(tag,str) or not __import__("re").fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*",tag):raise ValueError("valid tag required")
+                m["tags"]=sorted(set(m["tags"])|{tag})
             elif action=="ready":
                 if m["status"] not in ("new","blocked"):raise ValueError("not eligible for ready")
                 m["status"]="ready";m["attention"]="pending"
@@ -72,7 +75,7 @@ class Sandbox:
                 m["updated_at"]=timestamp();write_message(self.path(mid),m,b)
                 self.event("bulk",action=action,message_id=mid,before=before["status"],after=m["status"],reason=reason)
             self.sync()
-        return {"applied":apply,"changes":[{"id":mid,"before":a["status"],"after":b["status"],"priority":b.get("priority")} for mid,_,a,b in plan]}
+        return {"applied":apply,"changes":[{"id":mid,"before":a["status"],"after":b["status"],"priority":b.get("priority"),"tags":b["tags"]} for mid,_,a,b in plan]}
     def session_dir(self,sid):
         if not isinstance(sid,str) or not sid.startswith("s-"):raise ValueError("invalid session id")
         uuid.UUID(sid[2:])
@@ -108,8 +111,8 @@ class Sandbox:
         s=self.select(r["query"],r["scope"],r["include"],r["exclude"])
         s["recipe_ref"]={"name":name,"version":r["version"],"sha256":digest(canonical(r))}
         write_json(self.root/"selection.json",s);return {"recipe":r,"selection":s}
-    def compose(self,objective="",memories=None,skills=None,parent_session_id=None):
-        s=self.check_selection();recipe_ref=s.get("recipe_ref")
+    def build_session(self,objective="",memories=None,skills=None,parent_session_id=None,selection=None,session_id=None):
+        s=self.check_selection(selection);recipe_ref=s.get("recipe_ref")
         if recipe_ref:
             r=self.recipe(recipe_ref["name"],recipe_ref["version"])
             if digest(canonical(r))!=recipe_ref["sha256"]:raise ValueError("recipe revision changed")
@@ -134,14 +137,23 @@ class Sandbox:
                 if rid not in resources or resources[rid].get("status")=="expired":raise ValueError("resource unavailable or expired")
                 optional[name].append(resources[rid])
                 sections.append(f"## Selected {name}: {rid}\n"+canonical(resources[rid]))
-        sid="s-"+str(uuid.uuid4())
+        sid=session_id or "s-"+str(uuid.uuid4())
+        self.session_dir(sid)
         sections.append("# Output Contract\nReturn JSON with session_id, result_id, source_message_ids, status (completed/partial/failed), summary, evidence and checks per message. Results do not close source tasks.")
         prompt="# Session "+sid+"\n\n"+"\n\n".join(sections)+"\n"
         m={"schema_version":2,"session_id":sid,"status":"prepared","outcome":None,"created_at":timestamp(),"objective":objective,"messages":refs,"memories":optional["memory"],"skills":optional["skills"],"output_contract":"result-v2","mode":"full","prompt_sha256":digest(prompt),"selection":s,"recipe_ref":recipe_ref,"parent_session_id":parent_session_id}
         m["input_sha256"]=input_digest(m)
+        return m,prompt
+    def persist_session(self,m,prompt):
+        sid=m["session_id"]
+        self.check_selection(m["selection"])
+        if digest(prompt)!=m["prompt_sha256"] or input_digest(m)!=m["input_sha256"]:raise ValueError("invalid session preview")
         folder=self.session_dir(sid);folder.mkdir(parents=True,exist_ok=False)
         atomic(folder/"prompt.md",prompt);self._save_session(m)
         self.event("session_prepared",session_id=sid);return m
+    def compose(self,objective="",memories=None,skills=None,parent_session_id=None):
+        m,prompt=self.build_session(objective,memories,skills,parent_session_id)
+        return self.persist_session(m,prompt)
     def start(self,sid,mode="manual"):
         m=self.session(sid)
         if mode not in ("manual","mock") or m["status"]!="prepared":raise ValueError("prepared session and valid execution mode required")

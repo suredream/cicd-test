@@ -63,3 +63,17 @@ Seed generates 100 messages plus 20 Memory, 10 Skills, 50 MCP event cases, 15 co
 
 ## Gates
 `just gate G0` through `G3` report independent automated evidence and human sign-off status. Inspect output before personally approving, e.g. `python -m harness.cli gate G0 --approve --reviewer YOUR_NAME`. Approval requires prior gate sign-off on the same evidence digest. G4–G6 require real portability/reuse/automation tests. No automatic approval or production development.
+
+## Synthetic browser UI prototype
+
+```sh
+cd reframe
+python -m ui.server --port 8765 --count 1000
+# or, if just is installed:
+just ui 8765 1000
+```
+Open **http://127.0.0.1:8765/** in your browser or approved IDE Browser. A separate synthetic `runtime/ui-demo/` is seeded on first run; existing workspace is retained. `--root /path/to/empty-synthetic-sandbox` chooses an independent sandbox. Keep only one writer (don't modify the same runtime through CLI simultaneously). Stop server with Ctrl+C. No AI API, packages, internet or agent CLI needed.
+
+Messages defaults to Manual Selection with independent square checkboxes. Use Select all matches explicitly for query mode. Use Composer → Preview → Create Session; copy prompt/export once prepared, explicitly start manual/mock, import result JSON, review/close, optionally publish Result or register asset. Task closure is separate. The test-only mock output does not execute an agent.
+
+Tests: `python -m unittest discover -v` (Harness + UI service + HTTP); `node --check ui/app.js` if Node available. Optional actual browser E2E: `python -m tests.ui_browser` requires Playwright plus installed Chromium (`CHROMIUM_PATH` may point to browser). See [UI spec](ui.spec.md) and [UI evidence](validation/ui-evidence.md). The browser E2E and visual/IDE validation remain pending, not production certified.
