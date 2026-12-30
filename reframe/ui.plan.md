@@ -43,6 +43,7 @@ Let `Q` be current authorized matches within explicit scope, `I` manual includes
 | manual | I minus E | Empty; query edits never implicitly add IDs |
 | query | (Q union I) minus E | Enter only with explicit Select All Matches and shown count |
 
+- **Multi-selection visual contract:** use native square checkboxes (unchecked/checked; indeterminate only for group/header), never radio buttons or circular single-choice controls for Message rows. A checked Message remains normally readable: no strikethrough, dimming, completion styling or status change. Clicking a title expands/selects the active row for reading only; the checkbox and Space on the focused list row toggle membership independently. Status (Done/Dropped), active-row focus and checked selection must visibly differ. Show a checked count and explicit bulk actions; clicking one checkbox must not clear another.
 - Check toggles override; E wins. Manual-only deselect removes I; query-matched deselect adds E. In both modes cross-page and query changes preserve explicit overrides. Show live count/change notice in Query mode; invalid query leaves last valid results and selection untouched. Include historical message through all-scope add dialog without state change; permission rules still win.
 - Ctrl/Cmd+A in focused list selects current visible page explicitly; separate Select All Matches control shows total scope/count. Do not override editor/browser selection outside list. Clear resets mode/overrides/recipe linkage only after lightweight clear action. Changing mode must be explicit and show count delta.
 - Query and Selection remain independent; active row and selection are independent. In Manual mode browse/reorder/filter cannot change checked items. At Composer entry freeze IDs and hashes; if sources or selection alter, show conflicts and explicit refresh/recompile, never silently substitute.
@@ -125,7 +126,7 @@ G0–G3 passed automatically at baseline (29 unittest; 7 query golden; 5 Session
 | UI-C0 | Reviewed normalized spec + API/selection fixtures + threat/workspace ADR | explicit human approve; 2 modes defined, no overlapping entities | U0 |
 | UI-G01 | 1,000 synthetic Messages (~2 KiB), actual browser | stable navigation/filtering; p95 structured service query <=200 ms, initial usable list <=1s target on documented machine; report cold/scroll behavior | U2 |
 | UI-G02 | golden query cases + malformed input | exact set, position/reason; prior results retained | U1/U2 |
-| UI-G03 | cross-page selection, query change, mode switch, stale draft | expected IDs match independent golden sets; no implicit selection in manual | U1/U2 |
+| UI-G03 | cross-page selection, query change, mode switch, stale draft | expected IDs match independent golden sets; no implicit selection in manual; two independent square checkboxes may remain checked simultaneously, no title strikethrough or status change | U1/U2 |
 | UI-G04 | add Dropped/Done from all-history; forbidden negative | no source-state change; denied resource not selected | U2 |
 | UI-G05 | batch Boost/Drop/Tag preview, revision conflict and per-item failure | exact confirmed IDs and outcomes; no silent partial or deletion | U1/U2 |
 | UI-G06 | Composer with zero optional resources, invalid selection, resource unavailable | valid Full Session, correct immutable hash; missing required input blocked | U3 |
@@ -135,7 +136,7 @@ G0–G3 passed automatically at baseline (29 unittest; 7 query golden; 5 Session
 | UI-G09 | fake clock, switch, pause, restart, correction | one active Focus, no negative/repeated time; ledger trace | U6 |
 | UI-G10 | historical lookup, missing/deleted source, stale snapshot, malformed data, forbidden path/origin | no silent overwrite, diagnostic and recovery, original retained | U1/U2/U4 |
 | UI-G11 | Strategy version change, explicit ranking rationale and feedback | stable audit old version, no invented strategy/benefit | U6 |
-| UI-G12 | playwright/equivalent keyboard E2E + manual IDE Browser review | complete search→select→compose→export/drop without mouse; no shortcut while typing/IME; focus restored | U2–U4 |
+| UI-G12 | playwright/equivalent keyboard E2E + manual IDE Browser review | complete search→select→compose→export/drop without mouse; no shortcut while typing/IME; focus restored; Space toggles only focused checkbox and does not change other selected IDs | U2–U4 |
 | UI-G13 (added) | explicit session lifecycle & independent source task, second Recipe-based Session | states/outcomes observable; no duplicate package/result management; new Session + frozen version | U4/U5 |
 
 ### Golden selection acceptance examples
