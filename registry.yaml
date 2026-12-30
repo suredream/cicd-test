@@ -7,8 +7,64 @@
       "version": "0.1.0",
       "status": "experimental",
       "path": "skills/retell-interviewer/SKILL.md",
-      "supported_agents": ["chatgpt", "copilot", "devin"],
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
       "test_command": "python3 scripts/validate_registry.py"
+    },
+    {
+      "id": "architecture-design",
+      "name": "Architecture Design",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/architecture-design/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
+      "test_command": "python3 -m unittest discover -s tests -v"
+    },
+    {
+      "id": "architecture-critic",
+      "name": "Architecture Critic",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/architecture-critic/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
+      "test_command": "python3 -m unittest discover -s tests -v"
+    },
+    {
+      "id": "validation-design",
+      "name": "Validation Design",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/validation-design/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
+      "test_command": "python3 -m unittest discover -s tests -v"
+    },
+    {
+      "id": "engineering-retro",
+      "name": "Engineering Retro",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/engineering-retro/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
+      "test_command": "python3 -m unittest discover -s tests -v"
     }
   ]
 }

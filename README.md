@@ -8,7 +8,7 @@ This repository currently provides:
 
 - a canonical `SKILL.md` contract;
 - a machine-readable registry;
-- an experimental Retell interviewer skill;
+- an experimental Retell interviewer skill and four engineering workflow skills;
 - a dependency-free registry validator;
 - platform adapter guidance;
 - GitHub Actions validation.
@@ -42,3 +42,19 @@ experimental -> active -> deprecated -> archived
 ```
 
 Promotion to `active` requires human review and reproducible validation evidence.
+
+## Engineering workflow skills
+
+| Skill ID | Use when |
+|---|---|
+| `architecture-design` | Define the smallest architecture, contracts, workflow and delivery slices |
+| `architecture-critic` | Independently challenge a proposal and prioritize findings |
+| `validation-design` | Prepare independent fixtures, acceptance tests and evidence gates |
+| `engineering-retro` | Review actual outcomes and propose reusable, validated lessons |
+
+Invoke skills independently or hand off reviewable outputs between agents. See
+[Engineering Skill Workflow](docs/engineering-workflow.md) for the common
+handoff envelope, gates and manual behavior trials. Registry/CI checks verify
+structure and discovery; real agent behavior, cross-platform execution and value
+remain subject to manual trials and human review. All four skills begin as
+`experimental`. No new runtime dependency or orchestrator is required.
