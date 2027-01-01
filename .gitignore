@@ -1,0 +1,4 @@
+.mdcrypt.key
+__pycache__/
+*.pyc
+.venv/
