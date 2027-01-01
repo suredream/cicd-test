@@ -4,6 +4,8 @@ import os
 import re
 import subprocess
 import tempfile
+import copy
+import hashlib
 from pathlib import Path
 
 SCOPES = ["Clarify", "Explore", "Research", "Analyze", "Compare", "Design", "Critique", "Simplify", "Revise", "Decide", "Plan", "Implement", "Validate", "Document", "Distill", "Retro", "Finalize"]
@@ -155,6 +157,167 @@ class Store:
         finally:
             if os.path.exists(path):
                 os.unlink(path)
+        return state
+
+
+def slug(value):
+    value = re.sub(r"[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")
+    return value[:70] or "untitled"
+
+
+def _frontmatter(values):
+    lines = ["---"]
+    for key, value in values.items():
+        if value is None:
+            value = ""
+        lines.append(f"{key}: {value}")
+    lines.append("---")
+    return "\n".join(lines)
+
+
+def _read_json_fence(text, heading):
+    marker = f"# {heading}"
+    start = text.find(marker)
+    require(start >= 0, f"Missing {heading}")
+    fence = text.find("```json", start)
+    require(fence >= 0, f"Missing {heading} JSON")
+    begin = fence + len("```json")
+    end = text.find("```", begin)
+    require(end >= 0, f"Unclosed {heading} JSON")
+    try:
+        return json.loads(text[begin:end].strip())
+    except json.JSONDecodeError as error:
+        raise Invalid(f"Invalid {heading} JSON: {error.msg}") from error
+
+
+class MarkdownStore:
+    """Markdown is the durable Topic/Session authority; JSON remains a cache for the library."""
+    def __init__(self, root):
+        self.root = Path(root)
+        self.topics_root = self.root / "topics"
+        self.topics_root.mkdir(parents=True, exist_ok=True)
+
+    def _topic_dir(self, topic):
+        return self.topics_root / f"topic-{topic['id']}"
+
+    def _session_path(self, topic, session):
+        return self._topic_dir(topic) / "sessions" / f"session-{session['id']}.v{session.get('version', 1)}.md"
+
+    def write_state(self, state):
+        validate_state(state)
+        for topic in state["topics"]:
+            topic_dir = self._topic_dir(topic)
+            sessions_dir = topic_dir / "sessions"
+            sessions_dir.mkdir(parents=True, exist_ok=True)
+            index = []
+            for session in topic["sessions"]:
+                version = int(session.get("version", 1))
+                session["version"] = version
+                path = self._session_path(topic, session)
+                index.append(f"- `{path.relative_to(self.root).as_posix()}`")
+                body = _frontmatter({
+                    "type": "repack-session", "schema_version": 1,
+                    "topic_id": topic["id"], "session_id": session["id"],
+                    "name": session["title"], "version": version,
+                    "derived_from": session.get("derived_from", ""),
+                })
+                config = copy.deepcopy(session)
+                config.pop("version", None)
+                config.pop("derived_from", None)
+                body += "\n\n# Configuration\n\n```json\n" + json.dumps(config, ensure_ascii=False, indent=2) + "\n```\n"
+                self._atomic_write(path, body)
+            topic_body = _frontmatter({
+                "type": "repack-topic", "schema_version": 1,
+                "id": topic["id"], "title": topic["title"],
+                "archived": str(bool(topic.get("archived", False))).lower(),
+            })
+            topic_body += "\n\n# Seed Material\n\n" + topic.get("material", "").rstrip() + "\n\n# Session Index\n\n" + "\n".join(index) + "\n"
+            self._atomic_write(topic_dir / "topic.md", topic_body)
+
+    @staticmethod
+    def _atomic_write(path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".repack-md-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp, path)
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
+
+    def read_topics(self, fallback):
+        topics = []
+        for topic_dir in sorted(self.topics_root.iterdir() if self.topics_root.exists() else []):
+            topic_file = topic_dir / "topic.md"
+            if not topic_file.is_file():
+                continue
+            text = topic_file.read_text(encoding="utf-8")
+            meta = self._meta(text)
+            if meta.get("type") != "repack-topic":
+                continue
+            seed_start = text.find("# Seed Material")
+            index_start = text.find("# Session Index")
+            material = text[seed_start + len("# Seed Material"):index_start if index_start >= 0 else len(text)].strip() if seed_start >= 0 else ""
+            topic = {"id": meta.get("id"), "title": meta.get("title", topic_dir.name), "material": material, "questions": [], "archived": meta.get("archived", "false") == "true", "sessions": []}
+            for session_file in (topic_dir / "sessions").glob("*.v*.md"):
+                session_text = session_file.read_text(encoding="utf-8")
+                session_meta = self._meta(session_text)
+                if session_meta.get("type") != "repack-session":
+                    continue
+                try:
+                    version = int(session_meta.get("version", "1"))
+                except ValueError:
+                    continue
+                config = _read_json_fence(session_text, "Configuration")
+                config["id"] = session_meta.get("session_id", config.get("id"))
+                config["title"] = session_meta.get("name", config.get("title"))
+                config["version"] = version
+                config["derived_from"] = int(session_meta["derived_from"]) if str(session_meta.get("derived_from", "")).isdigit() else None
+                existing = next((s for s in topic["sessions"] if s["id"] == config["id"]), None)
+                if existing is None or version > existing.get("version", 0):
+                    if existing is not None:
+                        topic["sessions"].remove(existing)
+                    topic["sessions"].append(config)
+            if topic["sessions"]:
+                topics.append(topic)
+        if not topics:
+            return fallback
+        return topics
+
+    @staticmethod
+    def _meta(text):
+        if not text.startswith("---"):
+            return {}
+        end = text.find("\n---", 3)
+        if end < 0:
+            return {}
+        result = {}
+        for line in text[3:end].splitlines():
+            if ":" in line:
+                key, value = line.split(":", 1)
+                result[key.strip()] = value.strip()
+        return result
+
+    def import_update(self, state, content):
+        meta = self._meta(content)
+        require(meta.get("type") == "repack-update", "Expected type: repack-update")
+        require(str(meta.get("schema_version")) == "1", "Unsupported update schema")
+        topic = next((t for t in state["topics"] if t["id"] == meta.get("topic_id")), None)
+        require(topic is not None, "Unknown update topic")
+        current = next((s for s in topic["sessions"] if s["id"] == meta.get("session_id")), None)
+        require(current is not None, "Unknown update session")
+        source_version = int(meta.get("source_version", "-1"))
+        require(source_version == current.get("version", 1), "Update source_version is not the current version")
+        target = _read_json_fence(content, "Target Configuration")
+        target["id"] = current["id"]
+        target["title"] = target.get("title", current["title"])
+        target["version"] = source_version + 1
+        target["derived_from"] = source_version
+        validate_session(target)
+        topic["sessions"] = [target if s["id"] == current["id"] else s for s in topic["sessions"]]
         return state
 
 

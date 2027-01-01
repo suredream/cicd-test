@@ -6,15 +6,30 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
-from .core import Store, GitAssets, Invalid, compile_instruction
+from .core import Store, MarkdownStore, GitAssets, Invalid, compile_instruction, validate_state
 
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 3_000_000
 
 
-def make_server(workspace, repos=(), port=8765):
-    store, git = Store(workspace), GitAssets(repos)
+def make_server(workspace, repos=(), port=8765, host="127.0.0.1"):
+    store, markdown, git = Store(workspace), MarkdownStore(workspace), GitAssets(repos)
     lock = threading.Lock()
+
+    def load_state():
+        state = store.read()
+        state["topics"] = markdown.read_topics(state["topics"])
+        validate_state(state)
+        return state
+
+    def save_state(state):
+        for topic in state.get("topics", []):
+            for session in topic.get("sessions", []):
+                session.setdefault("version", 1)
+                session.setdefault("derived_from", None)
+        result = store.save(state)
+        markdown.write_state(result)
+        return result
 
     class Handler(BaseHTTPRequestHandler):
         def send(self, status, data, content_type):
@@ -49,9 +64,9 @@ def make_server(workspace, repos=(), port=8765):
                     if path in ("/", "/selection.js", "/app.js", "/styles.css"):
                         name, mime = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/selection.js": ("selection.js", "text/javascript"), "/styles.css": ("styles.css", "text/css")}[path]
                         self.send(200, (STATIC / name).read_bytes(), mime + "; charset=utf-8")
-                    elif path == "/api/workspace":
+                    elif path in ("/api/workspace", "/api/reload"):
                         with lock:
-                            self.json(store.read())
+                            self.json(load_state())
                     elif path == "/api/repos":
                         self.json(git.list_repos())
                     elif path == "/api/refs":
@@ -61,7 +76,7 @@ def make_server(workspace, repos=(), port=8765):
                     else:
                         self.json({"error": "Not found"}, 404)
                     return
-                if path not in ("/api/save", "/api/compile"):
+                if path not in ("/api/save", "/api/compile", "/api/import-update"):
                     self.json({"error": "Not found"}, 404)
                     return
                 if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -72,7 +87,15 @@ def make_server(workspace, repos=(), port=8765):
                 body = json.loads(self.rfile.read(length))
                 if path == "/api/save":
                     with lock:
-                        self.json(store.save(body))
+                        self.json(save_state(body))
+                elif path == "/api/import-update":
+                    content = body.get("content")
+                    if not isinstance(content, str) or not content.strip():
+                        raise Invalid("Update Markdown is required")
+                    with lock:
+                        state = load_state()
+                        state = markdown.import_update(state, content)
+                        self.json(save_state(state))
                 else:
                     self.json({"instruction": compile_instruction(body["topic"], body["session"], git)})
             except (Invalid, ValueError, KeyError, TypeError) as error:
@@ -86,7 +109,7 @@ def make_server(workspace, repos=(), port=8765):
         def do_POST(self):
             self.dispatch("POST")
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((host, port), Handler)
 
 
 def main():
@@ -94,9 +117,11 @@ def main():
     p.add_argument("--workspace", type=Path, default=Path.home() / ".repack")
     p.add_argument("--repo", action="append", default=[], help="Local Git repository (repeatable)")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--host", default="127.0.0.1")
     args = p.parse_args()
-    server = make_server(args.workspace, args.repo, args.port)
-    print(f"Repack: http://127.0.0.1:{server.server_port}", flush=True)
+    server = make_server(args.workspace, args.repo, args.port, args.host)
+    display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    print(f"Repack: http://{display_host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

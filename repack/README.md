@@ -21,9 +21,14 @@ Open http://127.0.0.1:8765. Repeat `--repo` for multiple local repositories; omi
 - Select multiple deliverables using checkboxes, plus constraints.
 - Select tracked assets from configured Git repositories/branches individually or in batches of up to 200 shown files. Pin each file by commit. Reference is the default; inline is an explicit choice and requires authorization to share the content.
 - Use Library to edit reusable lists; save and load presets. Presets omit user answers but retain configuration and asset refs.
-- Save (Ctrl/Cmd+S) persists the workspace. Copy instruction at the bottom compiles the current session, including unsaved edits, and copies it without a preview.
+- Save (Ctrl/Cmd+S) persists the current Topic and Session to Markdown. Copy instruction saves first when there are edits, then compiles and copies; repeated Copy updates the same current version instead of creating another file.
+- Reload reads the Markdown files back into the UI. Import update accepts a structured `repack-update.md` from another Agent and creates the next Session version only when its `source_version` is current.
 
-The app never checks out branches, fetches, pushes, invokes a model, or manages returned results. It runs on loopback only. Personal workspace data is not application source. The MVP atomically stores one workspace JSON file containing Markdown-formatted seed material; no history snapshots or external Markdown synchronization yet. Copy is not a save operation.
+The app never checks out branches, fetches, pushes, invokes a model, or manages returned results. It runs on loopback by default. Topic and Session content is stored under `topics/<topic-slug>/`; the workspace JSON is only a cache for component-library data and revisions. Session versions are immutable across imports: ordinary Save/Copy updates the current `vN.md`, while an imported update creates `vN+1.md` and leaves the source version intact.
+
+## Cross-Agent update file
+
+An external discussion Agent should emit a `repack-update.md` with `type: repack-update`, `schema_version: 1`, `topic_id`, `session_id`, `source_version`, and a complete JSON `Target Configuration` fence. Repack uses the complete Target Configuration as the new version and does not retain a separate discussion summary or change proposal.
 
 ## Test
 

@@ -7,7 +7,7 @@ const uid = () => crypto.randomUUID();
 const clone = obj => JSON.parse(JSON.stringify(obj));
 const topic = () => state.topics.find(t => t.id === topicId);
 const session = () => topic()?.sessions.find(s => s.id === sessionId);
-const fresh = title => ({id:uid(),title,scopes:[],questions:[],outputs:[],constraints:"",assets:[]});
+const fresh = title => ({id:uid(),title,version:1,derived_from:null,scopes:[],questions:[],outputs:[],constraints:"",assets:[]});
 function el(tag, attrs={}, ...children) {
   const node = document.createElement(tag);
   for (const [k,v] of Object.entries(attrs)) {
@@ -33,10 +33,27 @@ async function save(){
   if(!dirty)return;
   saving=true; $("save").disabled=true;
   const snapshot=clone(state), seq=change;
-  try {const result=await api("/api/save",snapshot);state.revision=result.revision;if(change===seq){dirty=false;$("save").textContent="Save";}toast("Workspace saved");}
+  try {const result=await api("/api/save",snapshot);state=result;if(change===seq){dirty=false;$("save").textContent="Save";}toast("Markdown saved");}
   finally{saving=false;$("save").disabled=false;}
 }
 function report(e){toast(e.message||String(e),true);}
+async function reloadMarkdown(){
+  if(dirty&&!confirm("Discard unsaved edits and reload from Markdown?"))return;
+  try{
+    const oldTopic=topicId,oldSession=sessionId;const result=await api("/api/reload");state=result;dirty=false;change=0;$("save").textContent="Save";
+    const t=state.topics.find(x=>x.id===oldTopic)||state.topics.find(x=>!x.archived);
+    topicId=t?.id;sessionId=t?.sessions.find(x=>x.id===oldSession)?.id||t?.sessions[0]?.id;render();toast("Reloaded from Markdown");
+  }catch(e){report(e);}
+}
+function importUpdateDialog(){
+  const dialog=$("dialog"),body=$("dialog-body");
+  const content=el("textarea",{rows:16,placeholder:"Paste repack-update.md here","aria-label":"Update Markdown"});
+  const form=el("form",{onsubmit:async e=>{
+    e.preventDefault();if(!content.value.trim())return;
+    try{const oldTopic=topicId;const oldSession=sessionId;const result=await api("/api/import-update",{content:content.value});state=result;dirty=false;change=0;$("save").textContent="Save";dialog.close();const t=state.topics.find(x=>x.id===oldTopic)||state.topics[0];topicId=t?.id;sessionId=t?.sessions.find(x=>x.id===oldSession)?.id||t?.sessions[0]?.id;render();toast("Imported as new Markdown version");}catch(err){report(err);}
+  }},el("h1",{},"Import repack update"),el("p",{className:"muted"},"The update must contain type: repack-update, source_version and a Target Configuration JSON block."),content,el("div",{className:"dialog-actions"},el("button",{type:"button",onclick:()=>dialog.close()},"Cancel"),el("button",{type:"submit",className:"primary"},"Import as new version")));
+  body.replaceChildren(form);$("close-dialog").textContent="Cancel";if(!dialog.open)dialog.showModal();content.focus();
+}
 function setTopic(id,sid){topicId=id;sessionId=sid||topic()?.sessions[0]?.id;selectedRepo="";selectedRef="";fileSearch="";files=[];pinned="";render();}
 function textDialog(title,label,action,onSubmit,withSeed=false){
   const dialog=$("dialog"), body=$("dialog-body");
@@ -93,7 +110,7 @@ function render(){
   main.append(el("div",{className:"breadcrumb"},"Topics / "+t.title));
   const heading=el("div",{className:"page-heading"},el("h1",{},s?.title||t.title),spacer(),
     btn(t.archived?"Restore topic":"Archive topic",()=>mutate(()=>{t.archived=!t.archived;if(t.archived)$("show-archived").checked=true;}),"quiet"),
-    ...(s?[btn("Duplicate session",()=>{let copy={...clone(s),id:uid(),title:s.title+" (copy)"};t.sessions.push(copy);mark();setTopic(t.id,copy.id);},"quiet")]:[]));
+    ...(s?[btn("Duplicate session",()=>{let copy={...clone(s),id:uid(),title:s.title+" (copy)",version:1,derived_from:null};t.sessions.push(copy);mark();setTopic(t.id,copy.id);},"quiet")]:[]));
   main.append(heading);
   const title=input(t.title,v=>{t.title=v;renderNav();},"Topic title");
   main.append(panel("Topic",field("Title",title),field("Seed material · shared across sessions",area(t.material,v=>t.material=v,"Seed material",5)),
@@ -198,6 +215,7 @@ function assetPanel(s){
 async function copyInstruction(t,s,button){
   button.disabled=true;
   try{
+    if(dirty)await save();
     const payload={topic:{title:t.title,material:t.material},session:clone(s)};
     const result=await api("/api/compile",payload);
     // Localhost is a secure clipboard context. Fallback is a temporary textarea, not a preview.
@@ -238,6 +256,8 @@ $("new-topic").addEventListener("click",addTopic);
 $("topic-search").addEventListener("input",renderNav);
 $("show-archived").addEventListener("change",renderNav);
 $("save").addEventListener("click",()=>save().catch(report));
+$("reload").addEventListener("click",reloadMarkdown);
+$("import-update").addEventListener("click",importUpdateDialog);
 $("library").addEventListener("click",showLibrary);
 $("close-dialog").addEventListener("click",()=>$("dialog").close());
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
