@@ -1,0 +1,2 @@
+# Add entries after archive validation. Protected specifications belong under spec/<project>/.
+archives: []
