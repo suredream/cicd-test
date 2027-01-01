@@ -1,0 +1,3 @@
+workspace/**/*.md filter=mdcrypt diff=mdcrypt -text
+spec/**/*.md filter=mdcrypt diff=mdcrypt -text
+docs/**/*.md filter=mdcrypt diff=mdcrypt -text

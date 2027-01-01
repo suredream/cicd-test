@@ -1,0 +1,75 @@
+MDCRYPT — local Git Markdown encryption
+======================================
+
+Protected files: workspace/**/*.md, spec/**/*.md, docs/**/*.md
+(root-level and nested Markdown under those three directories).
+Other paths are unchanged. Empty protected files remain empty.
+
+Setup (every clone, from repository root)
+-----------------------------------------
+1. Install Git, Python 3.9+ and dependencies:
+       python3 -m pip install -r requirements-mdcrypt.txt
+   On Windows, use the appropriate installed Python launcher.
+2. Obtain an authorized Base64-encoded 32-byte key. Set MDCRYPT_KEY
+   using your approved secret-management channel, or store it in
+   .mdcrypt.key (ignored) or ~/.config/mdcrypt.key. Never commit it.
+   The lookup order is environment, repository file, home config.
+   Invalid higher-priority input fails; it does not fall back.
+3. Run:
+       python3 scripts/git_md_crypt.py init
+   Repeat init safely in each clone, before editing or committing.
+
+Normal workflow: edit plaintext in the worktree, review git diff,
+git add, git diff --cached, verify, then git commit and git push.
+       python3 scripts/git_md_crypt.py verify
+
+Data contract
+-------------
+Nonempty protected Git blobs: ENC1: followed by standard Base64
+of a 12-byte random nonce and AES-256-GCM ciphertext plus a
+16-byte authentication tag (no associated data or trailing newline
+in newly generated blobs). Existing authenticated ciphertext from
+the Index or HEAD is reused only when decryption equals the input
+byte-for-byte. Otherwise encryption uses a fresh random nonce.
+Empty blobs remain empty. Decryption authenticates before returning
+plaintext. Existing historical plaintext is passed through on
+checkout; it is not automatically migrated.
+
+Init preserves edits: it decrypts only worktree ciphertext matching
+the index (allowing one final LF or CRLF difference). It resets the
+restored files' index stat cache using their unchanged blob IDs and
+modes; no new content is staged. Do not edit or run other Git
+operations concurrently with init. Init refuses incompatible filter
+settings, a custom core.hooksPath, and pre-existing unmanaged hooks.
+Integrate verify manually with existing hooks before deploying in
+such environments. It is intended for normal clones, not sparse
+checkouts or shared worktrees with other branches.
+
+Verification and limits
+-----------------------
+The pre-commit hook and verify inspect only added/modified staged
+protected blobs, accepting empty blobs or the ENC1: prefix. This
+does NOT authenticate ciphertext, verify key consistency, enforce
+server policy, or remove plaintext history. An uninitialized clone
+or hook bypass can commit plaintext. A valid but incorrect key used
+for encryption can produce ciphertext that other clones cannot read.
+Use the same authorized key across clones; do not rotate it by simply
+changing environment variables. Never push sensitive data to an
+unapproved repository, even if encrypted.
+
+Review existing tracked plaintext separately before adoption. To
+migrate specifically selected protected files, authorize their
+migration, initialize, then git add --renormalize -- <path>.
+Previously committed plaintext remains in Git history.
+
+GitHub cannot render decrypted diffs. Local textconv does not cache
+plaintext. Direct git show returns stored ciphertext. Keep local
+plaintext, editor backups, and diff/agent logs private. File names,
+sizes, empty-file status, equality across reused ciphertext, and
+commit metadata are visible. Do not use git add -p or automated
+text merges of protected files; stage entire files and coordinate
+concurrent edits. No history rewriting or key rotation is implemented.
+
+Tests (synthetic fixtures only)
+-------------------------------
+    python3 -m unittest discover -s tests -v
