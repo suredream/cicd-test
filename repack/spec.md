@@ -5,6 +5,9 @@ Topic-driven deterministic Session Composer. User-confirmed: persistent Topics w
 ## Contract
 Topic: stable ID, title, Markdown seed material, archive flag, reusable topic questions, sessions. Session: stable ID, title, ordered (repeatable) scopes with optional instructions and confirmation, questions with optional answers, deliverables and constraints, pinned assets. Reusable library: scope names, questions, output names, presets. Presets are copied, not live references, and omit user answers. Compilation is pure except explicitly selected pinned inline Git blob reads. Export is clipboard text, not execution. No automatic result collection.
 
+## Batch selection and dialogs
+Adding a scope selects its default question set in one operation. Scope question groups have editable mappings in the library; shared questions are deduplicated and previously deselected questions remain deselected. Scope removal does not erase answers or choices. Checkboxes and select/clear actions support multiple questions, outputs and shown Git assets, preserving selections across branches. Unchecked questions are excluded from compilation; answers stay in the saved session. Topic creation, session creation and custom text inputs use in-page dialogs rather than native browser prompts. Existing workspaces receive default scope mappings without silently changing saved session choices.
+
 ## Persistence
 Atomic local workspace JSON, revision check, explicit save, outside source tree by default. Markdown content is stored as text in JSON for the MVP. No migration of existing project data. No silent overwrite on stale revision. No external service or database.
 

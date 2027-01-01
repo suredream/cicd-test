@@ -18,20 +18,28 @@ with tempfile.TemporaryDirectory() as tmp:
             context = browser.new_context(permissions=["clipboard-read", "clipboard-write"], viewport={"width": 1280, "height": 900})
             page = context.new_page()
             page.goto(f"http://127.0.0.1:{server.server_port}")
-            page.once("dialog", lambda dialog: dialog.accept("Test topic"))
             page.get_by_role("button", name="New topic", exact=True).click()
-            page.get_by_label("Seed material", exact=True).fill("Original material")
+            modal = page.locator("#dialog")
+            modal.get_by_label("Topic title", exact=True).fill("Test topic")
+            modal.get_by_label("Initial seed material", exact=True).fill("Original material")
+            modal.get_by_role("button", name="Create topic", exact=True).click()
             page.get_by_label("Add scope", exact=True).select_option("Design")
             page.get_by_label("Add scope", exact=True).select_option("Critique")
             page.get_by_role("button", name="Move scope up").last.click()
-            page.get_by_label("Add question", exact=True).select_option("What is the smallest viable solution?")
-            page.get_by_label("Your answer (optional)", exact=True).fill("Two main entities")
-            page.get_by_label("Add deliverable", exact=True).select_option("Specification")
+            page.get_by_label("Select question What is the smallest viable solution?", exact=True).wait_for()
+            assert page.get_by_label("Select question What is the smallest viable solution?", exact=True).is_checked()
+            assert page.get_by_label("Select question What are the risks and failure modes?", exact=True).is_checked()
+            page.locator(".question-row").filter(has_text="What is the smallest viable solution?").get_by_label("Your answer (optional)", exact=True).fill("Two main entities")
+            page.get_by_label("Select question What is the opportunity cost?", exact=True).uncheck()
+            page.get_by_label("Select output Specification", exact=True).check()
+            page.get_by_label("Select output Review", exact=True).check()
             page.get_by_role("button", name="Copy instruction").click()
             page.get_by_text("Session instruction copied", exact=True).wait_for()
             clip = page.evaluate("navigator.clipboard.readText()")
             assert clip.index("1. **Critique**") < clip.index("2. **Design**"), clip
             assert "Two main entities" in clip
+            assert "What is the opportunity cost?" not in clip
+            assert "- Specification" in clip and "- Review" in clip
             assert page.locator(".layout > *").count() == 2
             assert page.locator("#preview").count() == 0
             page.get_by_role("button", name="Save", exact=False).first.click()

@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
-from repack.core import GitAssets, Invalid, Store, compile_instruction, initial
+from repack.core import GitAssets, Invalid, Store, compile_instruction, initial, SCOPES
 from repack.server import make_server
 
 
@@ -27,6 +27,28 @@ class CoreTests(unittest.TestCase):
         self.assertIn("Stop and wait", result)
         self.assertIn("User input: No", result)
         self.assertIn("## Questions to answer\n\n- Risk?", result)
+
+    def test_scope_groups_and_deselected_answers(self):
+        groups = initial()["library"]["scope_questions"]
+        self.assertEqual(set(groups), set(SCOPES))
+        self.assertTrue(all(len(values) > 1 for values in groups.values()))
+        t, s = sample()
+        s["questions"].append({"text": "Excluded question", "answer": "Retained locally", "selected": False})
+        result = compile_instruction(t, s, GitAssets([]))
+        self.assertNotIn("Excluded question", result)
+        self.assertNotIn("Retained locally", result)
+
+    def test_legacy_workspace_load(self):
+        with tempfile.TemporaryDirectory() as path:
+            store = Store(path)
+            state = initial()
+            del state["library"]["scope_questions"]
+            t, _ = sample()
+            state["topics"] = [t]
+            store.save(state)
+            loaded = store.read()
+            self.assertIn("Design", loaded["library"]["scope_questions"])
+            self.assertEqual(loaded["topics"], state["topics"])
 
     def test_compile_invalid(self):
         t, s = sample()
@@ -90,6 +112,9 @@ class HTTPTests(unittest.TestCase):
                     html = r.read().decode()
                     self.assertIn('id="main"', html)
                     self.assertNotIn('id="preview"', html)
+                    self.assertIn('/selection.js', html)
+                with call('/selection.js') as r:
+                    self.assertIn('selectQuestions', r.read().decode())
                 with call("/api/workspace") as r:
                     state = json.load(r)
                 t, s = sample(); state["topics"] = [t]

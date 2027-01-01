@@ -1,5 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const selection = globalThis.RepackSelection;
 let state, topicId, sessionId, repos = [], dirty = false, change = 0, saving = false, toastTimer;
 let selectedRepo = "", selectedRef = "", fileSearch = "", files = [], pinned = "", viewEpoch = 0;
 const uid = () => crypto.randomUUID();
@@ -37,14 +38,28 @@ async function save(){
 }
 function report(e){toast(e.message||String(e),true);}
 function setTopic(id,sid){topicId=id;sessionId=sid||topic()?.sessions[0]?.id;selectedRepo="";selectedRef="";fileSearch="";files=[];pinned="";render();}
+function textDialog(title,label,action,onSubmit,withSeed=false){
+  const dialog=$("dialog"), body=$("dialog-body");
+  const name=el("input",{required:"",placeholder:label,"aria-label":label,autocomplete:"off"});
+  const seed=el("textarea",{rows:5,placeholder:"Optional seed material","aria-label":"Initial seed material"});
+  const form=el("form",{onsubmit:e=>{
+    e.preventDefault();const value=name.value.trim();if(!value){name.focus();return;}
+    dialog.close();onSubmit(value,seed.value);
+  }},el("h1",{},title),field(label,name),withSeed?field("Seed material",seed):null,
+  el("div",{className:"dialog-actions"},el("button",{type:"submit",className:"primary"},action)));
+  body.replaceChildren(form);$("close-dialog").textContent="Cancel";
+  if(!dialog.open)dialog.showModal();name.focus();
+}
 function addTopic(){
-  const title=window.prompt("Topic title");if(!title?.trim())return;
-  const s=fresh("New session");const t={id:uid(),title:title.trim(),material:"",questions:[],archived:false,sessions:[s]};
-  state.topics.push(t);mark();setTopic(t.id,s.id);
+  textDialog("Create topic","Topic title","Create topic",(title,material)=>{
+    const s=fresh("New session");const t={id:uid(),title,material,questions:[],archived:false,sessions:[s]};
+    state.topics.push(t);mark();setTopic(t.id,s.id);
+  },true);
 }
 function addSession(t){
-  const title=window.prompt("Session title");if(!title?.trim())return;
-  const s=fresh(title.trim());t.sessions.push(s);mark();setTopic(t.id,s.id);
+  textDialog("Create session","Session title","Create session",title=>{
+    const s=fresh(title);t.sessions.push(s);mark();setTopic(t.id,s.id);
+  });
 }
 function renderNav(){
   const nav=$("topics");nav.replaceChildren();const query=$("topic-search").value.toLowerCase();
@@ -68,10 +83,10 @@ function select(values,placeholder,fn,current=""){
 }
 function panel(title,...children){return el("section",{className:"panel"},el("div",{className:"section-title"},el("h2",{},title)),...children);}
 function mutate(fn){fn();mark();render();}
-function addCustom(promptText,fn){const value=window.prompt(promptText);if(value?.trim())mutate(()=>fn(value.trim()));}
+function addCustom(label,fn){textDialog("Add "+label.toLowerCase(),label,"Add",value=>mutate(()=>fn(value)));}
 function move(items,i,d){if(i+d<0||i+d>=items.length)return;[items[i],items[i+d]]=[items[i+d],items[i]];mark();render();}
 function usePreset(s,id){const p=state.library.presets.find(x=>x.id===id);if(!p)return;if(!confirm("Replace this session's configuration with the preset?"))return;mutate(()=>{for(const k of ["scopes","questions","outputs","constraints","assets"])s[k]=clone(p[k]);});}
-function savePreset(s){const name=prompt("Preset name");if(!name?.trim())return;mutate(()=>state.library.presets.push({...clone(s),id:uid(),title:name.trim(),questions:s.questions.map(q=>({...q,answer:""}))}));toast("Preset saved without user answers");}
+function savePreset(s){textDialog("Save preset","Preset name","Save preset",name=>{mutate(()=>state.library.presets.push({...clone(s),id:uid(),title:name,questions:s.questions.map(q=>({...q,answer:""}))}));toast("Preset saved without user answers");});}
 function render(){
   viewEpoch++;renderNav();const main=$("main");main.replaceChildren();const t=topic(),s=session();
   if(!t){main.append(el("div",{className:"empty"},btn("Create a topic",addTopic,"primary")));return;}
@@ -86,25 +101,55 @@ function render(){
   if(!s){main.append(btn("New session",()=>addSession(t),"primary"));return;}
   main.append(panel("Session",field("Session name",input(s.title,v=>{s.title=v;renderNav();},"Session name")),
     row(select(state.library.presets.map(p=>({value:p.id,label:p.title})),"Load preset",id=>usePreset(s,id)),btn("Save as preset",()=>savePreset(s)))));
-  const scope=panel("Scope sequence",el("p",{className:"muted"},"Steps execute in the selected order."));
+  const scope=panel("Scope sequence",el("p",{className:"muted"},"Steps execute in order; adding a scope selects its question group."));
   s.scopes.forEach((step,i)=>{
     const title=el("strong",{},step.name);
     scope.append(el("div",{className:"item"},row(el("span",{className:"num"},i+1),title,spacer(),btn("↑",()=>move(s.scopes,i,-1),"small","Move scope up"),btn("↓",()=>move(s.scopes,i,1),"small","Move scope down"),btn("×",()=>mutate(()=>s.scopes.splice(i,1)),"small remove","Remove scope")),
       area(step.instruction,v=>step.instruction=v,"Additional instruction (optional)",2),
       el("label",{className:"check"},el("input",{type:"checkbox",checked:step.pause,onchange:e=>{step.pause=e.target.checked;mark();}}),"Wait for human confirmation")));
   });
-  scope.append(row(select(state.library.scopes,"Add scope",v=>{if(v)mutate(()=>s.scopes.push({name:v,instruction:"",pause:false}));}),btn("+ Custom",()=>addCustom("Scope name",v=>s.scopes.push({name:v,instruction:"",pause:false})))));main.append(scope);
-  const qpanel=panel("Questions",el("p",{className:"muted"},"Provide your answer or leave it blank for the agent."));
-  s.questions.forEach((q,i)=>qpanel.append(el("div",{className:"item"},row(el("strong",{},q.text),spacer(),btn("×",()=>mutate(()=>s.questions.splice(i,1)),"small remove","Remove question")),area(q.answer,v=>q.answer=v,"Your answer (optional)",2))));
-  const qoptions=[...new Set([...state.library.questions,...(t.questions||[])])].filter(q=>!s.questions.some(x=>x.text===q));
-  qpanel.append(row(select(qoptions,"Add question",v=>{if(v)mutate(()=>s.questions.push({text:v,answer:""}));}),btn("+ Custom",()=>addCustom("Question",v=>s.questions.push({text:v,answer:""})))));
+  scope.append(row(select(state.library.scopes,"Add scope",v=>{if(v)mutate(()=>selection.addScope(s,v,state.library.scope_questions));}),btn("+ Custom",()=>addCustom("Scope name",v=>selection.addScope(s,v,state.library.scope_questions)))));main.append(scope);
+  const groups=state.library.scope_questions;
+  const suggested=selection.questionNames(s.scopes,groups);
+  const getQuestion=text=>s.questions.find(q=>q.text===text);
+  const checked=text=>{const q=getQuestion(text);return !!q&&q.selected!==false;};
+  function questionRow(text,showSources){
+    const q=getQuestion(text);
+    const sources=[...new Set(s.scopes.map(step=>step.name))].filter(name=>(groups[name]||[]).includes(text));
+    const box=el("div",{className:"item question-row"},el("label",{className:"choice"},
+      el("input",{type:"checkbox",checked:checked(text),"aria-label":"Select question "+text,onchange:e=>mutate(()=>selection.selectQuestions(s,[text],e.target.checked))}),
+      el("span",{},text)),showSources&&sources.length?el("div",{className:"source-tags"},sources.map(name=>el("span",{className:"tag"},name))):null);
+    if(checked(text))box.append(area(q.answer,v=>q.answer=v,"Your answer (optional)",2));
+    return box;
+  }
+  const qpanel=panel("Questions",el("p",{className:"muted"},"Scope questions are selected as a group. Uncheck anything you do not need; answers are retained."));
+  if(suggested.length){
+    qpanel.append(row(el("strong",{},"Scope questions"),el("span",{className:"muted"},suggested.filter(checked).length+" / "+suggested.length+" selected"),spacer(),
+      btn("Select all",()=>mutate(()=>selection.selectQuestions(s,suggested,true)),"small","Select all scope questions"),
+      btn("Clear",()=>mutate(()=>selection.selectQuestions(s,suggested,false)),"small","Clear scope questions")));
+    suggested.forEach(text=>qpanel.append(questionRow(text,true)));
+  }else qpanel.append(el("p",{className:"muted"},"Choose a scope to load its question group."));
+  const retained=s.questions.map(q=>q.text).filter(text=>!suggested.includes(text));
+  if(retained.length){
+    qpanel.append(el("h3",{},"Other session questions"));
+    retained.forEach(text=>qpanel.append(questionRow(text,false)));
+  }
+  const additional=[...new Set([...state.library.questions,...(t.questions||[])])].filter(text=>!suggested.includes(text)&&!retained.includes(text));
+  const extra=el("details",{className:"extra-questions"},el("summary",{},"Additional library questions ("+additional.length+")"));
+  if(additional.length){
+    extra.append(row(btn("Select all",()=>mutate(()=>selection.selectQuestions(s,additional,true)),"small","Select all additional questions")));
+    additional.forEach(text=>extra.append(questionRow(text,false)));
+  }
+  qpanel.append(extra,btn("+ Custom question",()=>addCustom("Question",v=>selection.selectQuestions(s,[v],true)),"small"));
   main.append(qpanel);
-  const op=panel("Outputs");
-  s.outputs.forEach((o,i)=>op.append(el("div",{className:"item"},row(el("strong",{},o),spacer(),btn("×",()=>mutate(()=>s.outputs.splice(i,1)),"small remove","Remove output")))));
-  op.append(row(select(state.library.outputs.filter(o=>!s.outputs.includes(o)),"Add deliverable",v=>{if(v)mutate(()=>s.outputs.push(v));}),btn("+ Custom",()=>addCustom("Deliverable",v=>s.outputs.push(v)))),field("Format, destination and acceptance constraints",area(s.constraints,v=>s.constraints=v,"Output constraints (optional)",3)));
+  const outputChoices=[...new Set([...state.library.outputs,...s.outputs])];
+  const op=panel("Outputs",row(el("span",{className:"muted"},s.outputs.length+" selected"),spacer(),btn("Select all",()=>mutate(()=>selection.setOutputs(s,outputChoices,true)),"small","Select all outputs"),btn("Clear",()=>mutate(()=>selection.setOutputs(s,outputChoices,false)),"small","Clear outputs")));
+  op.append(el("div",{className:"choice-grid"},outputChoices.map(o=>el("label",{className:"choice output-choice"},el("input",{type:"checkbox",checked:s.outputs.includes(o),"aria-label":"Select output "+o,onchange:e=>mutate(()=>selection.setOutputs(s,[o],e.target.checked))}),o))),
+    btn("+ Custom deliverable",()=>addCustom("Deliverable",v=>selection.setOutputs(s,[v],true)),"small"),
+    field("Format, destination and acceptance constraints",area(s.constraints,v=>s.constraints=v,"Output constraints (optional)",3)));
   main.append(op,assetPanel(s));
   const copyButton=btn("Copy instruction",()=>copyInstruction(t,s,copyButton),"primary");
-  main.append(el("div",{className:"bottom"},el("span",{className:"muted"},s.scopes.length+" scopes · "+s.questions.length+" questions · "+s.assets.length+" assets"),spacer(),copyButton));
+  main.append(el("div",{className:"bottom"},el("span",{className:"muted"},s.scopes.length+" scopes · "+s.questions.filter(q=>q.selected!==false).length+" questions · "+s.assets.length+" assets"),spacer(),copyButton));
 }
 function assetPanel(s){
   const panelNode=panel("Git assets",el("p",{className:"muted"},"Read-only branch discovery. Files are pinned to the selected commit."));
@@ -130,23 +175,23 @@ function assetPanel(s){
   }
   if(selectedRef&&pinned){
     const result=el("div",{className:"asset-results"});
+    const toolbar=el("div",{className:"row asset-toolbar"});
     const fill=()=>{
-      result.replaceChildren();
-      const selected=new Set(s.assets.map(a=>a.repo+"\n"+a.commit+"\n"+a.path));
+      result.replaceChildren();toolbar.replaceChildren();
+      const selected=new Set(s.assets.map(selection.assetKey));
       const matches=files.filter(f=>f.toLowerCase().includes(fileSearch.toLowerCase()));
-      matches.slice(0,200).forEach(f=>{
-        const key=selectedRepo+"\n"+pinned+"\n"+f;
-        const control=el("input",{type:"checkbox",checked:selected.has(key),"aria-label":"Select asset "+f,onchange:e=>{
-          if(e.target.checked)s.assets.push({repo:selectedRepo,label:repos.find(r=>r.id===selectedRepo)?.name||selectedRepo,ref:selectedRef,commit:pinned,path:f,mode:"reference"});
-          else s.assets=s.assets.filter(a=>a.repo+"\n"+a.commit+"\n"+a.path!==key);
-          mark();render();
-        }});
-        result.append(el("label",{className:"asset-result"},control,f));
+      const shown=matches.slice(0,200).map(path=>({repo:selectedRepo,label:repos.find(r=>r.id===selectedRepo)?.name||selectedRepo,ref:selectedRef,commit:pinned,path,mode:"reference"}));
+      toolbar.append(el("span",{className:"muted"},shown.filter(a=>selected.has(selection.assetKey(a))).length+" / "+shown.length+" shown selected"),spacer(),
+        btn("Select shown",()=>mutate(()=>selection.setAssets(s,shown,true)),"small","Select all shown assets"),
+        btn("Clear shown",()=>mutate(()=>selection.setAssets(s,shown,false)),"small","Clear shown assets"));
+      shown.forEach(asset=>{
+        const control=el("input",{type:"checkbox",checked:selected.has(selection.assetKey(asset)),"aria-label":"Select asset "+asset.path,onchange:e=>mutate(()=>selection.setAssets(s,[asset],e.target.checked))});
+        result.append(el("label",{className:"asset-result"},control,asset.path));
       });
-      if(matches.length>200)result.append(el("p",{className:"muted"},"Showing first 200 matches; refine search."));
+      if(matches.length>200)result.append(el("p",{className:"muted"},"Showing first 200 matches; refine search to select another batch."));
       if(!matches.length)result.append(el("p",{className:"muted"},"No matching files."));
     };
-    panelNode.append(el("input",{value:fileSearch,placeholder:"Filter tracked documents","aria-label":"Filter tracked documents",oninput:e=>{fileSearch=e.target.value;fill();}}),result);fill();
+    panelNode.append(el("input",{value:fileSearch,placeholder:"Filter tracked documents","aria-label":"Filter tracked documents",oninput:e=>{fileSearch=e.target.value;fill();}}),toolbar,result);fill();
   }
   return panelNode;
 }
@@ -164,7 +209,7 @@ async function copyInstruction(t,s,button){
   }catch(e){report(e);}finally{button.disabled=false;}
 }
 function showLibrary(){
-  const b=$("dialog-body");b.replaceChildren(el("h1",{},"Component library"));
+  const b=$("dialog-body");b.replaceChildren(el("h1",{},"Component library"));$("close-dialog").textContent="Done";
   for(const [key,label] of [["scopes","Scopes"],["questions","Questions"],["outputs","Outputs"]]){
     const values=state.library[key];
     const editor=el("textarea",{rows:5,"aria-label":label});editor.value=values.join("\n");
@@ -172,6 +217,18 @@ function showLibrary(){
       state.library[key]=[...new Set(editor.value.split("\n").map(v=>v.trim()).filter(Boolean))];mark();render();toast(label+" updated");
     },"small")));
   }
+  const groupPanel=panel("Scope question groups",el("p",{className:"muted"},"Choose a scope and edit its default question list (one question per line)."));
+  const groupEditor=el("textarea",{rows:6,"aria-label":"Scope question group",disabled:true});
+  let scopeName="";
+  const applyGroup=btn("Apply group",()=>{
+    if(!scopeName)return;
+    state.library.scope_questions[scopeName]=[...new Set(groupEditor.value.split("\n").map(v=>v.trim()).filter(Boolean))];
+    mark();render();toast("Question group updated");
+  },"small");
+  applyGroup.disabled=true;
+  groupPanel.append(select(state.library.scopes,"Edit scope question group",v=>{
+    scopeName=v;groupEditor.disabled=!v;applyGroup.disabled=!v;groupEditor.value=(state.library.scope_questions[v]||[]).join("\n");
+  }),groupEditor,applyGroup);b.append(groupPanel);
   const p=panel("Presets");
   state.library.presets.forEach((preset,i)=>p.append(row(el("span",{},preset.title),spacer(),btn("Remove",()=>{state.library.presets.splice(i,1);mark();showLibrary();render();},"small"))));
   b.append(p);

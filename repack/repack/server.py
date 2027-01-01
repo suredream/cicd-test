@@ -46,8 +46,8 @@ def make_server(workspace, repos=(), port=8765):
                 path = url.path
                 q = parse_qs(url.query)
                 if method == "GET":
-                    if path in ("/", "/app.js", "/styles.css"):
-                        name, mime = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/styles.css": ("styles.css", "text/css")}[path]
+                    if path in ("/", "/selection.js", "/app.js", "/styles.css"):
+                        name, mime = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/selection.js": ("selection.js", "text/javascript"), "/styles.css": ("styles.css", "text/css")}[path]
                         self.send(200, (STATIC / name).read_bytes(), mime + "; charset=utf-8")
                     elif path == "/api/workspace":
                         with lock:

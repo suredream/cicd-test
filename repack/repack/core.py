@@ -8,6 +8,26 @@ from pathlib import Path
 
 SCOPES = ["Clarify", "Explore", "Research", "Analyze", "Compare", "Design", "Critique", "Simplify", "Revise", "Decide", "Plan", "Implement", "Validate", "Document", "Distill", "Retro", "Finalize"]
 QUESTIONS = ["What is the smallest viable solution?", "What can be removed or simplified?", "What assumptions or blind spots remain?", "What existing capabilities can be reused?", "How can the outcome be validated?", "What are the risks and failure modes?", "What is the opportunity cost?"]
+# The scope-to-question mapping is editable in the component library.
+SCOPE_QUESTIONS = {
+    "Clarify": ["What is the intended outcome?", "Which requirements are still unclear?", "What constraints are non-negotiable?"],
+    "Explore": ["What alternative approaches are possible?", "What new opportunities could this unlock?", "What assumptions or blind spots remain?"],
+    "Research": ["What information is missing?", "Which sources provide reliable evidence?", "What conclusions are supported by the evidence?"],
+    "Analyze": ["What are the key components and relationships?", "What assumptions or blind spots remain?", "What evidence supports each conclusion?"],
+    "Compare": ["What alternatives should be compared?", "What criteria matter most?", "What are the trade-offs?"],
+    "Design": ["What is the smallest viable solution?", "What existing capabilities can be reused?", "What are the key data and interface contracts?", "How can the outcome be validated?"],
+    "Critique": ["What assumptions or blind spots remain?", "What are the risks and failure modes?", "What can be removed or simplified?", "What is the opportunity cost?"],
+    "Simplify": ["What can be removed or simplified?", "Which concepts overlap?", "What must be preserved?"],
+    "Revise": ["Which feedback should be incorporated?", "What changes are necessary?", "Which open issues remain?"],
+    "Decide": ["What alternatives should be compared?", "What criteria matter most?", "What is the opportunity cost?", "What is the recommended decision and why?"],
+    "Plan": ["What is the smallest useful vertical slice?", "What dependencies and milestones are required?", "How can the outcome be validated?", "What are the risks and failure modes?"],
+    "Implement": ["What existing capabilities can be reused?", "What are the key data and interface contracts?", "What tests must pass?", "How should failures be handled?"],
+    "Validate": ["What tests must pass?", "What evidence proves the outcome?", "What are the risks and failure modes?"],
+    "Document": ["Who is the intended audience?", "What information must be documented?", "What examples and evidence are needed?"],
+    "Distill": ["What reusable knowledge was gained?", "What evidence supports the lessons?", "What should be captured as an asset?"],
+    "Retro": ["What outcome was achieved?", "What did not work and why?", "What should be changed next time?"],
+    "Finalize": ["What unresolved issues remain?", "Do the deliverables meet the acceptance criteria?", "What are the next actions?"],
+}
 OUTPUTS = ["Knowledge", "Insight", "Decision", "Specification", "Implementation Plan", "Code", "Test Suite", "Action List", "Skill", "Review"]
 MAX_INLINE = 80_000
 ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
@@ -19,7 +39,7 @@ class Invalid(ValueError):
 
 
 def initial():
-    return {"revision": 0, "topics": [], "library": {"scopes": SCOPES[:], "questions": QUESTIONS[:], "outputs": OUTPUTS[:], "presets": []}}
+    return {"revision": 0, "topics": [], "library": {"scopes": SCOPES[:], "questions": QUESTIONS[:], "outputs": OUTPUTS[:], "scope_questions": {k: v[:] for k, v in SCOPE_QUESTIONS.items()}, "presets": []}}
 
 
 def require(condition, message):
@@ -59,6 +79,7 @@ def validate_session(s):
         require(isinstance(q, dict), "Invalid question")
         string(q.get("text"), "question", True)
         string(q.get("answer", ""), "answer")
+        require(isinstance(q.get("selected", True), bool), "Invalid question selection")
     for output in rows(s.get("outputs"), "outputs"):
         string(output, "output", True)
     string(s.get("constraints", ""), "constraints")
@@ -81,6 +102,13 @@ def validate_state(state):
         for value in rows(lib.get(key), key):
             string(value, key, True)
         require(len(lib[key]) == len(set(lib[key])), f"Duplicate {key}")
+    groups = lib.get("scope_questions", {})
+    require(isinstance(groups, dict), "Invalid scope question groups")
+    for name, questions in groups.items():
+        string(name, "scope group", True)
+        for question in rows(questions, "scope question group"):
+            string(question, "scope question", True)
+        require(len(questions) == len(set(questions)), "Duplicate scope questions")
     for topic in topics:
         string(topic.get("title"), "topic title", True)
         string(topic.get("material"), "seed material")
@@ -108,6 +136,8 @@ class Store:
             return initial()
         state = json.loads(self.path.read_text(encoding="utf-8"))
         validate_state(state)
+        # Older workspaces acquire default groups without changing their session choices.
+        state["library"].setdefault("scope_questions", {k: v[:] for k, v in SCOPE_QUESTIONS.items()})
         return state
 
     def save(self, state):
@@ -220,8 +250,9 @@ def compile_instruction(topic, session, git):
             out.append("   " + step["instruction"].strip().replace("\n", "\n   "))
         if step.get("pause"):
             out.append("   Stop and wait for human confirmation before continuing.")
-    answered = [q for q in session["questions"] if q.get("answer", "").strip()]
-    open_questions = [q for q in session["questions"] if not q.get("answer", "").strip()]
+    active_questions = [q for q in session["questions"] if q.get("selected", True)]
+    answered = [q for q in active_questions if q.get("answer", "").strip()]
+    open_questions = [q for q in active_questions if not q.get("answer", "").strip()]
     if answered:
         out += ["", "## User-provided answers and constraints", "", "Treat these as user input; flag conflicts rather than silently replacing them.", ""]
         for q in answered:
