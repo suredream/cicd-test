@@ -5,7 +5,6 @@ import re
 import subprocess
 import tempfile
 import copy
-import hashlib
 from pathlib import Path
 
 SCOPES = ["Clarify", "Explore", "Research", "Analyze", "Compare", "Design", "Critique", "Simplify", "Revise", "Decide", "Plan", "Implement", "Validate", "Document", "Distill", "Retro", "Finalize"]
