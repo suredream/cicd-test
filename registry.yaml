@@ -65,6 +65,30 @@
         "devin"
       ],
       "test_command": "python3 -m unittest discover -s tests -v"
+    },
+    {
+      "id": "session-logger",
+      "name": "Session Logger",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/session-logger/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin"
+      ],
+      "test_command": "python3 scripts/validate_registry.py",
+      "triggers": {
+        "commands": [
+          "/log"
+        ],
+        "after": [
+          "/plan",
+          "/implement",
+          "/test",
+          "/retro"
+        ]
+      }
     }
   ]
 }
