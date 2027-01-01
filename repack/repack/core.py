@@ -34,6 +34,7 @@ OUTPUTS = ["Knowledge", "Insight", "Decision", "Specification", "Implementation 
 MAX_INLINE = 80_000
 ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 SHA = re.compile(r"^[0-9a-f]{40,64}$")
+VERSION = re.compile(r"^v?(\d+)$", re.IGNORECASE)
 
 
 class Invalid(ValueError):
@@ -57,6 +58,12 @@ def string(value, name, nonempty=False):
 def rows(value, name):
     require(isinstance(value, list), f"Invalid {name}")
     return value
+
+
+def version_number(value):
+    match = VERSION.fullmatch(str(value).strip())
+    require(match is not None, "Invalid version")
+    return int(match.group(1))
 
 
 def unique_ids(items):
@@ -268,14 +275,14 @@ class MarkdownStore:
                 if session_meta.get("type") != "repack-session":
                     continue
                 try:
-                    version = int(session_meta.get("version", "1"))
+                    version = version_number(session_meta.get("version", "1"))
                 except ValueError:
                     continue
                 config = _read_json_fence(session_text, "Configuration")
                 config["id"] = session_meta.get("session_id", config.get("id"))
                 config["title"] = session_meta.get("name", config.get("title"))
                 config["version"] = version
-                config["derived_from"] = int(session_meta["derived_from"]) if str(session_meta.get("derived_from", "")).isdigit() else None
+                config["derived_from"] = version_number(session_meta["derived_from"]) if session_meta.get("derived_from") else None
                 existing = next((s for s in topic["sessions"] if s["id"] == config["id"]), None)
                 if existing is None or version > existing.get("version", 0):
                     if existing is not None:
@@ -309,7 +316,7 @@ class MarkdownStore:
         require(topic is not None, "Unknown update topic")
         current = next((s for s in topic["sessions"] if s["id"] == meta.get("session_id")), None)
         require(current is not None, "Unknown update session")
-        source_version = int(meta.get("source_version", "-1"))
+        source_version = version_number(meta.get("source_version", "-1"))
         require(source_version == current.get("version", 1), "Update source_version is not the current version")
         target = _read_json_fence(content, "Target Configuration")
         target["id"] = current["id"]

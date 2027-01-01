@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
-from repack.core import GitAssets, Invalid, Store, compile_instruction, initial, SCOPES
+from repack.core import GitAssets, Invalid, MarkdownStore, Store, compile_instruction, initial, SCOPES
 from repack.server import make_server
 
 
@@ -18,6 +18,61 @@ def sample():
 
 
 class CoreTests(unittest.TestCase):
+    def test_markdown_save_reload_and_version_import(self):
+        with tempfile.TemporaryDirectory() as path:
+            state = initial()
+            topic, session = sample()
+            session["version"] = 1
+            session["derived_from"] = None
+            state["topics"] = [topic]
+            md = MarkdownStore(path)
+            md.write_state(state)
+            session_file = next((Path(path) / "topics").rglob("*.v1.md"))
+            self.assertIn("type: repack-session", session_file.read_text())
+            reloaded = md.read_topics([])
+            self.assertEqual(reloaded[0]["title"], "Repack")
+            self.assertEqual(reloaded[0]["sessions"][0]["version"], 1)
+            update = """---
+type: repack-update
+schema_version: 1
+topic_id: t1
+session_id: s1
+source_version: v1
+---
+
+# Target Configuration
+
+```json
+{"title":"Design revised","scopes":[{"name":"Design","instruction":"","pause":false}],"questions":[{"text":"New question","answer":"","selected":true}],"outputs":["Review"],"constraints":"","assets":[]}
+```
+"""
+            updated = md.import_update({**state, "topics": reloaded}, update)
+            new_session = updated["topics"][0]["sessions"][0]
+            self.assertEqual(new_session["version"], 2)
+            self.assertEqual(new_session["derived_from"], 1)
+            md.write_state(updated)
+            self.assertTrue(any(".v2.md" in str(p) for p in (Path(path) / "topics").rglob("*.md")))
+
+    def test_markdown_import_rejects_stale_source_version(self):
+        with tempfile.TemporaryDirectory() as path:
+            state = initial(); topic, session = sample(); session["version"] = 2; topic["sessions"] = [session]; state["topics"] = [topic]
+            update = """---
+type: repack-update
+schema_version: 1
+topic_id: t1
+session_id: s1
+source_version: 1
+---
+
+# Target Configuration
+
+```json
+{"title":"wrong source","scopes":[{"name":"Design"}],"questions":[],"outputs":["Review"],"constraints":"","assets":[]}
+```
+"""
+            with self.assertRaises(Invalid):
+                MarkdownStore(path).import_update(state, update)
+
     def test_compile_order_and_answers(self):
         t, s = sample()
         result = compile_instruction(t, s, GitAssets([]))
@@ -122,6 +177,26 @@ class HTTPTests(unittest.TestCase):
                     self.assertEqual(json.load(r)["revision"], 1)
                 with call("/api/compile", {"topic": t, "session": s}) as r:
                     self.assertIn("Specification", json.load(r)["instruction"])
+                update = """---
+type: repack-update
+schema_version: 1
+topic_id: t1
+session_id: s1
+source_version: 1
+---
+
+# Target Configuration
+
+```json
+{"title":"Design v2","scopes":[{"name":"Design","instruction":"","pause":false}],"questions":[],"outputs":["Review"],"constraints":"","assets":[]}
+```
+"""
+                with call("/api/import-update", {"content": update}) as r:
+                    imported = json.load(r)
+                self.assertEqual(imported["topics"][0]["sessions"][0]["version"], 2)
+                with call("/api/reload") as r:
+                    reloaded = json.load(r)
+                self.assertEqual(reloaded["topics"][0]["sessions"][0]["version"], 2)
                 with self.assertRaises(HTTPError):
                     call("/api/save", state, {"Content-Type": "application/json", "Origin": "https://other.invalid"})
                 with self.assertRaises(HTTPError):
