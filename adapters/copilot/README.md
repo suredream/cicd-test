@@ -1,12 +1,5 @@
-# GitHub Copilot adapter
+# GitHub Copilot
 
-Copilot should discover skills from `registry.yaml`, open the registered
-`SKILL.md`, and use repository scripts for deterministic validation.
+Use root [AGENTS.md](../../AGENTS.md) in an authorized workspace and supported Agent mode. Verify instruction discovery in a fresh session; support varies by client and mode. No separate adapter instruction is required.
 
-Suggested local check:
-
-```bash
-python3 scripts/validate_registry.py
-```
-
-Keep platform-specific prompts here; do not duplicate the canonical skill logic.
+Microsoft Copilot uses [its own instruction](../microsoft-copilot/instruction.md).

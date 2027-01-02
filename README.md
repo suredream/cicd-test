@@ -1,6 +1,6 @@
 # Personal Skill Registry
 
-A Git-native registry of reusable AI-agent skills for GitHub Copilot, Devin, and ChatGPT Agent / Codex.
+A Git-native registry of reusable AI-agent skills for GitHub Copilot, Devin, Codex, Microsoft Copilot, and ChatGPT Project.
 
 ## MVP
 
@@ -8,7 +8,7 @@ This repository currently provides:
 
 - a canonical `SKILL.md` contract;
 - a machine-readable registry;
-- an experimental Retell interviewer skill and four engineering workflow skills;
+- eight canonical skills, including session tracking, Grill and Handoff;
 - a dependency-free registry validator;
 - platform adapter guidance;
 - GitHub Actions validation.
@@ -58,3 +58,27 @@ handoff envelope, gates and manual behavior trials. Registry/CI checks verify
 structure and discovery; real agent behavior, cross-platform execution and value
 remain subject to manual trials and human review. All four skills begin as
 `experimental`. No new runtime dependency or orchestrator is required.
+
+## Command surface
+
+The six commands are `/use`, `/auto`, `/grill`, `/retro`, `/handoff` and `/log`.
+Use `/use <skill-id>` for existing skills without dedicated slash commands.
+Handoff defaults to a Markdown artifact. Log exclusively targets a GitHub Issue
+and is blocked when Issue access is unavailable.
+
+## Agent entry points
+
+- GitHub Copilot, Devin, and Codex: [AGENTS.md](AGENTS.md) in the authorized workspace.
+- Microsoft Copilot: [instruction.md](adapters/microsoft-copilot/instruction.md) in the supported instruction surface, with an authorized OneDrive mirror.
+- ChatGPT Project: [instruction.md](adapters/chatgpt/instruction.md) in Project Instructions.
+
+A checkout without the authorized MDCRYPT key can validate registry structure and guide links, but the protected guide content test is explicitly skipped until a decrypted checkout is available. Do not decrypt or publish protected content for CI.
+
+Repository validation does not prove that a client auto-loads AGENTS.md.
+Open a fresh session in each target, ask which registry source and commands
+are available without naming them, then run /use on a read-only skill and
+/handoff on a synthetic task. Verify path/source, Markdown file receipt or
+explicit fallback, and absence of unauthorized writes. Test /log only using
+an approved synthetic Issue destination. Verify that Microsoft Copilot reports
+/log blocked. Record actual results separately; never claim a live test
+passed based on static checks.

@@ -1,12 +1,6 @@
-# ChatGPT Agent / Codex adapter
+# ChatGPT Project / Codex
 
-Treat the linked `SKILL.md` as the canonical instruction source. Load only the
-skill selected by the current task. Keep run state in a separate working document
-and ask for human confirmation before durable writes or external actions.
+- ChatGPT Project: copy the complete [instruction.md](instruction.md) into Project Instructions.
+- Codex: load root [AGENTS.md](../../AGENTS.md) in an authorized workspace.
 
-Suggested invocation:
-
-```text
-Use the registered skill retell-interviewer. Read its SKILL.md, follow its workflow,
-and return the defined output contract.
-```
+Verify the registry source and actual tool access in a fresh session. Do not duplicate skill logic.

@@ -10,9 +10,11 @@
       "supported_agents": [
         "chatgpt",
         "copilot",
-        "devin"
+        "devin",
+        "microsoft-copilot"
       ],
-      "test_command": "python3 scripts/validate_registry.py"
+      "test_command": "python3 scripts/validate_registry.py",
+      "description": "Reconstruct an experience from provided evidence; separate facts, interpretations and unknowns."
     },
     {
       "id": "architecture-design",
@@ -23,9 +25,11 @@
       "supported_agents": [
         "chatgpt",
         "copilot",
-        "devin"
+        "devin",
+        "microsoft-copilot"
       ],
-      "test_command": "python3 -m unittest discover -s tests -v"
+      "test_command": "python3 -m unittest discover -s tests -v",
+      "description": "Design a minimal architecture, contracts, workflow and staged delivery proposal."
     },
     {
       "id": "architecture-critic",
@@ -36,9 +40,11 @@
       "supported_agents": [
         "chatgpt",
         "copilot",
-        "devin"
+        "devin",
+        "microsoft-copilot"
       ],
-      "test_command": "python3 -m unittest discover -s tests -v"
+      "test_command": "python3 -m unittest discover -s tests -v",
+      "description": "Independently challenge architecture proposals and identify verifiable findings."
     },
     {
       "id": "validation-design",
@@ -49,9 +55,11 @@
       "supported_agents": [
         "chatgpt",
         "copilot",
-        "devin"
+        "devin",
+        "microsoft-copilot"
       ],
-      "test_command": "python3 -m unittest discover -s tests -v"
+      "test_command": "python3 -m unittest discover -s tests -v",
+      "description": "Design reproducible fixtures, acceptance tests and evidence gates."
     },
     {
       "id": "engineering-retro",
@@ -62,14 +70,21 @@
       "supported_agents": [
         "chatgpt",
         "copilot",
-        "devin"
+        "devin",
+        "microsoft-copilot"
       ],
-      "test_command": "python3 -m unittest discover -s tests -v"
+      "test_command": "python3 -m unittest discover -s tests -v",
+      "description": "Review engineering outcomes, practices, evidence and reusable lessons.",
+      "triggers": {
+        "commands": [
+          "/retro"
+        ]
+      }
     },
     {
       "id": "session-logger",
       "name": "Session Logger",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "path": "skills/session-logger/SKILL.md",
       "supported_agents": [
@@ -83,12 +98,58 @@
           "/log"
         ],
         "after": [
-          "/plan",
-          "/implement",
-          "/test",
           "/retro"
+        ]
+      },
+      "description": "Track substantive session progress in one authorized GitHub Issue."
+    },
+    {
+      "id": "grill",
+      "name": "Grill",
+      "description": "Clarify a design or idea through one high-leverage question per turn.",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/grill/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin",
+        "microsoft-copilot"
+      ],
+      "test_command": "python3 scripts/validate_registry.py",
+      "triggers": {
+        "commands": [
+          "/grill"
+        ]
+      }
+    },
+    {
+      "id": "handoff",
+      "name": "Handoff",
+      "description": "Generate a minimal self-contained Markdown context package for the next agent.",
+      "version": "0.1.0",
+      "status": "experimental",
+      "path": "skills/handoff/SKILL.md",
+      "supported_agents": [
+        "chatgpt",
+        "copilot",
+        "devin",
+        "microsoft-copilot"
+      ],
+      "test_command": "python3 scripts/validate_registry.py",
+      "triggers": {
+        "commands": [
+          "/handoff"
         ]
       }
     }
-  ]
+  ],
+  "router_commands": {
+    "/use": "Resolve an exact registered skill ID or name and execute it.",
+    "/auto": "Select a clearly matching skill from registered descriptions; ask if ambiguous."
+  },
+  "agent_aliases": {
+    "codex": "chatgpt",
+    "github-copilot": "copilot"
+  }
 }

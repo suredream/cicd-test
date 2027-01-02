@@ -1,8 +1,3 @@
-# Devin adapter
+# Devin
 
-A delegated task should identify the skill ID, read its canonical `SKILL.md`, and
-report the selected version, files changed, validation commands, and unresolved
-assumptions.
-
-Devin should work on an isolated branch and submit a pull request for substantial
-changes. It must not promote an experimental skill without human review.
+Use root [AGENTS.md](../../AGENTS.md) in the authorized repository. Verify discovery in a fresh session. For substantial changes use an isolated branch and PR unless explicitly authorized otherwise. Do not promote experimental skills without human review or access the personal registry across a security boundary.
