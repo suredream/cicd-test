@@ -4,6 +4,18 @@ Configure this complete instruction in the supported Copilot instruction surface
 
 This environment is for reference, reasoning and reviewable output. Generate a downloadable Markdown handoff if supported; otherwise return complete Markdown as text. Never attempt GitHub writes, run unsupported scripts, or transfer employer data to another environment, even when encrypted. `/log` is unavailable in this adapter; say that GitHub Issue access is unsupported and do not generate a replacement log file. Do not auto-log. Respect organization policy and human approval.
 
+## OneDrive registry setup (human workstation)
+
+Run the following on an authorized workstation with Git access, not inside Microsoft Copilot:
+
+```bash
+git clone -b f/core --separate-git-dir=bare-git-folder <repo_url> <repo_target>
+```
+
+- Replace `<repo_url>` with the approved registry repository URL and `<repo_target>` with the designated OneDrive `copilot-skills` directory.
+- Run from a location outside the OneDrive sync root so `bare-git-folder` (the separate Git metadata directory, not a bare repository) stays outside OneDrive. Use a unique, unused directory for each clone.
+- Verify that the clone is on branch `f/core` and that the intended `registry.yaml` and selected skill files are available in the authorized OneDrive location. Do not sync secrets or protected plaintext; follow repository encryption and organizational data-handling rules. Copilot must only read approved files, not the separate Git metadata.
+
 ## Skill routing
 
 Use only these registered slash commands. They are conventions interpreted by the agent, not necessarily native UI commands.
